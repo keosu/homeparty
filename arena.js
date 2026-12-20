@@ -90,9 +90,9 @@ if (!phone) {
     draw('player2', 336, 208 + Math.sin(t * 3) * 9, 232, -0.16)
     ctx.lineWidth = 14
     ctx.lineCap = 'round'
-    ctx.strokeStyle = '#ffce22'
+    ctx.strokeStyle = s.reverse ? '#ff467c' : '#ffce22'
     ctx.beginPath()
-    ctx.arc(575, 184, 113, -Math.PI / 2, Math.PI * 2 * ((s.time % 2.4) / 2.4) - Math.PI / 2)
+    ctx.arc(575, 184, 113, -Math.PI / 2, Math.PI * 2 * s.remaining - Math.PI / 2)
     ctx.stroke()
     oval(575, 184, 101, 101, ['#28a4ff', '#28a4ff', '#ffbf0e'][i] || '#7165c3')
     if (i < 0) label('?', 575, 182, 120)
@@ -113,8 +113,14 @@ if (!phone) {
       ctx.stroke()
       ctx.restore()
     }
-    label(i < 0 ? '准备…' : ['向左', '向右', '星星'][i], 575, 329, 32)
-    label('第 ' + Math.max(1, s.round + 1) + ' / 15 题', 500, 32, 22)
+    label(
+      s.reverse ? '反向！左右互换' : i < 0 ? '准备…' : ['向左', '向右', '星星'][i],
+      575,
+      329,
+      32,
+      s.reverse ? '#ff729c' : 'white',
+    )
+    label('第 ' + Math.max(1, s.round + 1) + ' / 30 题', 500, 32, 22)
   }
   const palette = colors
   const loaded = new Set()
@@ -208,18 +214,20 @@ if (!phone) {
     const start = Math.max(0, back - 4)
     const screen = (m) => 136 + (m - start) * scale
     const lead = racers.slice().sort((a, b) => b.score - a.score)[0]
-    label('NEON   /   360 M', 131, 29, 23)
+    label('NEON   /   ' + s.distance + ' M', 131, 29, 23)
     label(
-      front >= 310 ? '最后冲刺！' : '领先  ' + (lead.id < 6 ? lead.id + 1 + ' 号' : lead.name),
+      front >= s.distance - 60
+        ? '最后冲刺！'
+        : '领先  ' + (lead.id < 6 ? lead.id + 1 + ' 号' : lead.name),
       853,
       31,
       22,
       '#ffed64',
     )
     rect(297, 23, 405, 10, '#28637c')
-    rect(297, 23, (405 * front) / 360, 10, '#ffce26')
-    for (const h of s.hurdles) rect(297 + (405 * h) / 360, 19, 2, 18, '#ffed98')
-    for (const p of racers) oval(297 + (405 * p.meters) / 360, 28, 8, 8, palette[p.id])
+    rect(297, 23, (405 * front) / s.distance, 10, '#ffce26')
+    for (const h of s.hurdles) rect(297 + (405 * h) / s.distance, 19, 2, 18, '#ffed98')
+    for (const p of racers) oval(297 + (405 * p.meters) / s.distance, 28, 8, 8, palette[p.id])
     racers.forEach((p, j) => {
       const y = 132 + j * h,
         base = y + h * 0.8,
@@ -254,7 +262,7 @@ if (!phone) {
         rect(u, base + 4, 36, 3, '#96b8fe7e')
         rect(u + 25, y + 12, 19, 3, '#78baf549')
       }
-      const end = screen(360)
+      const end = screen(s.distance)
       for (let k = 0; k < 6; k++)
         for (let a = 0; a < 2; a++)
           rect(

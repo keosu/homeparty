@@ -7,26 +7,25 @@ const captions = [
   '穿过雷暴，抢夺星核。连收五枚触发加分。',
   '守住最后的阵地，击退空袭机群。',
   '盯紧信号，在 0.65 秒内抢下满分。',
-  '摇动手机加速，踩准节奏越过七道栏架。',
+  '摇动手机加速，踩准节奏越过十五道栏架。',
   '引爆连锁水波，抢在对手前夺走晶石。',
   '冻结守卫，滚动雪球攻下三座冰峰。',
 ]
 const rules = [
   '左右收集星核，开盾撞击雷云可得分。',
   '左右瞄准，按住发射。保护基地的 10 点耐久。',
-  '看到信号后按左、右或星星，每轮限答一次。',
+  '红圈时左右反按，星星不变。每轮限答一次。',
   '轻摇或点踏步加速，看到「跳」按跨栏。',
   '四向移动，放泡泡后躲开十字水波，收集晶石。',
   '上跳下穿，按住发射。碰到冰球就能推走。',
 ]
-const durations = [45, 45, 36, 50, 65, 90]
 const order = [3, 4, 5, 0, 1, 2]
 const targets = [
-  [30, 65, 100],
-  [24, 55, 92],
-  [15, 30, 42],
-  [45, 36, 30],
-  [12, 32, 60],
+  [65, 125, 200],
+  [42, 92, 156],
+  [35, 64, 85],
+  [74, 61, 53],
+  [30, 65, 110],
   [15, 44, 85],
 ]
 const goals = ['青铜', '白银', '黄金']
@@ -37,7 +36,7 @@ let records = [],
   soloHero = heroes[Number(localStorage.soloHero)] ? Number(localStorage.soloHero) : 1,
   recordNote = ''
 try {
-  records = JSON.parse(localStorage.getItem('party-records') || '[]')
+  records = JSON.parse(localStorage.getItem('party-records-v2') || '[]')
 } catch {}
 const tier = (id, value) =>
   value ? targets[id].filter((n) => (id === 3 ? value <= n : value >= n)).length : 0
@@ -62,9 +61,17 @@ function saveRecord(s) {
     unit(id) +
     (unlocked ? '　解锁' + goals[tier(id, v) - 1] : '')
   try {
-    localStorage.setItem('party-records', JSON.stringify(records))
+    localStorage.setItem('party-records-v2', JSON.stringify(records))
   } catch {}
 }
+const gripTips = [
+  '左右滑动 · 点按护盾',
+  '左右瞄准 · 长按发射',
+  '红圈反按 · 星星不变',
+  '连续踏步 · 提示时跳',
+  '摇杆移动 · 放下就跑',
+  '上跳下穿 · 长按连发',
+]
 const actions = ['护盾', '发射', '星星', '跨栏', '泡泡', '发射']
 function updateRoom(r) {
   room = r
@@ -83,10 +90,13 @@ function liveScore(s, p) {
 function pad(s) {
   const button = (key, inside) => `<button data-key="${key}">${inside}</button>`
   const step = s.game === 3
-  return `<div class="pad ${s.game > 3 ? 'cross' : step ? 'stride' : ''}">
+  const stick = !step && s.game !== 2
+  return `<div class="pad ${stick ? 'analog' : 'taps'} ${s.game > 3 ? 'cross' : step ? 'stride' : ''}">
  ${button('a', (s.game === 2 ? '★' : actions[s.game]) + '<small id="cool"></small>')}
+ ${s.game === 5 ? '<button class="jump" data-jump>跳跃</button>' : ''}
+ <div class="directions">
  ${button('l', step ? '踏步' : icon('left'))}${button('r', step ? '踏步' : icon('right'))}
- ${s.game > 3 ? button('u', s.game === 5 ? '跳' : icon('left')) + button('d', s.game === 5 ? '下' : icon('right')) : ''}</div>`
+ ${s.game > 3 ? button('u', s.game === 5 ? '跳' : icon('left')) + button('d', s.game === 5 ? '下' : icon('right')) : ''}<i class="thumb"></i></div></div>`
 }
 const colors = [
   '#ff5049',
@@ -172,7 +182,7 @@ function tone(f = 570, d = 0.11) {
 let beat = -1
 function soundtrack(s) {
   if (!audio || muted || phone || audio.state !== 'running' || s.phase !== 'play') return
-  const step = Math.floor((100 - s.time) * [3.2, 3.6, 2.5, 4, 3.8, 3.2][s.game])
+  const step = Math.floor((durations[s.game] - s.time) * [3.2, 3.6, 2.5, 4, 3.8, 3.2][s.game])
   if (step === beat) return
   beat = step
   if (step % 2 === 0) {
@@ -371,7 +381,7 @@ function paused(s) {
     '重型机需要打中三次。分区防守，不要放过边角。',
     '指令出现后再按，抢在 0.65 秒以内答对多得 1 分。',
     '每 10 步触发冲刺。在跳跃最高点越栏，获得更长的冲刺时间。',
-    '水花会引爆其他泡泡。躲到墙后，捡道具升级。最后 15 秒宝石双倍。',
+    '水花会引爆其他泡泡。最后 30 秒引爆加快。最后 15 秒宝石双倍。',
     '看准朝向推雪球，连击会加分。第三关注意避开有瞄准线的攻击。',
   ]
   return `<div class="panel break"><h1>游戏暂停</h1><h2>${titles[s.game]}</h2><p>${rules[s.game]}</p><p>${tips[s.game]}</p>
@@ -429,7 +439,7 @@ function controller(s) {
     return `<div class="remote">${head}<div class="preview">${cover(s.game)}</div><h2>${titles[s.game]}</h2><p>${rules[s.game]}</p>
  ${host ? '<div class="launch"><button data-op="prev">' + icon('left') + '</button><button data-op="start" class="primary">开始游戏</button><button data-op="next">' + icon('right') + '</button></div>' : '<p>已加入，等待队长开始</p>'}
  <div class="options">${host ? modeButton(s) : s.cup ? '巡回赛' : ''}${motionButton()}</div>`
-  return `<div class="remote playing">${head}<h2>${titles[s.game]} <span id="clock"></span></h2><p>${rules[s.game]}</p>
+  return `<div class="remote playing">${head}<h2>${titles[s.game]} <span id="clock"></span></h2><p class="how">${rules[s.game]}</p><p class="gripTip">${gripTips[s.game]}</p>
  ${pad(s)}
  <div class="options">${motionButton()}${host ? '<button data-op="pause">暂停</button>' : ''}</div></div>`
 }
@@ -530,7 +540,30 @@ function render() {
   }
 }
 
+let stickPointer = null
+function centerStick() {
+  stickPointer = null
+  document.querySelector('.thumb')?.removeAttribute('style')
+}
+function steer(e) {
+  const stick = document.querySelector('.analog .directions')
+  if (!stick) return
+  const b = stick.getBoundingClientRect()
+  const x = e.clientX - b.left - b.width / 2
+  const y = state.game > 3 ? e.clientY - b.top - b.height / 2 : 0
+  const distance = Math.hypot(x, y)
+  const scale = Math.min(1, (b.width * 0.235) / (distance || 1))
+  stick.querySelector('.thumb').style.transform = 'translate(' + x * scale + 'px,' + y * scale + 'px)'
+  const dir =
+    distance < b.width * 0.095 ? '' : Math.abs(x) > Math.abs(y) ? (x < 0 ? 'l' : 'r') : y < 0 ? 'u' : 'd'
+  if (touch[e.pointerId] !== dir) {
+    touch[e.pointerId] = dir
+    updateKeys()
+  }
+}
+window.addEventListener('orientationchange', () => clearKeys())
 function clearKeys() {
+  centerStick()
   touch = {}
   tilt = ''
   level = undefined
@@ -538,7 +571,7 @@ function clearKeys() {
 }
 function updateKeys() {
   const keys = Object.values(touch)
-  if (tilt && !keys.includes('r') && !keys.includes('l')) keys.push(tilt)
+  if (tilt && stickPointer === null && !keys.includes('r') && !keys.includes('l')) keys.push(tilt)
   document
     .querySelectorAll('[data-key]')
     .forEach((b) => b.classList.toggle('down', keys.includes(b.dataset.key)))
@@ -551,14 +584,25 @@ function updateKeys() {
 window.addEventListener('blur', clearKeys)
 document.onpointerdown = (e) => {
   unlock()
-  const key = e.target.closest('[data-key]')
+  const stick = e.target.closest('.analog .directions')
+  if (stick && matchMedia('(orientation:landscape)').matches) {
+    e.preventDefault()
+    if (stickPointer !== null) return
+    stickPointer = e.pointerId
+    stick.setPointerCapture(e.pointerId)
+    steer(e)
+    return
+  }
+  const key = e.target.closest('[data-key],[data-jump]')
   if (!key) return
   e.preventDefault()
   key.setPointerCapture(e.pointerId)
-  touch[e.pointerId] = key.dataset.key
+  touch[e.pointerId] = key.dataset.key || 'u'
   updateKeys()
 }
 document.onpointermove = (e) => {
+  if (stickPointer === e.pointerId) return steer(e)
+  if (e.target.closest('[data-jump]')) return
   const held = touch[e.pointerId]
   if (!held || held === 'a' || state.game < 4) return
   const key = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-key]')?.dataset.key
@@ -568,7 +612,8 @@ document.onpointermove = (e) => {
   }
 }
 document.onpointerup = document.onpointercancel = (e) => {
-  if (touch[e.pointerId]) {
+  if (stickPointer === e.pointerId) centerStick()
+  if (e.pointerId in touch) {
     delete touch[e.pointerId]
     updateKeys()
   }

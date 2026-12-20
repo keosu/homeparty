@@ -902,7 +902,7 @@ canvas {
   touch-action: none;
   color: white;
 }
-.pad button:first-child {
+.pad > button:first-child {
   grid-column: span 2;
   flex-direction: column;
   background: linear-gradient(155deg, #e9ff86, var(--lime));
@@ -917,7 +917,7 @@ canvas {
   transform: translateY(0.1em) scale(0.96);
   filter: brightness(0.75);
 }
-.pad.stride.jumpNow button:first-child {
+.pad.stride.jumpNow > button:first-child {
   background: #5bffdd;
   box-shadow: 0 0 24px #49f9cf99;
 }
@@ -1004,20 +1004,6 @@ canvas {
   }
   .options {
     font-size: 0.84em;
-  }
-  .playing {
-    grid-template-rows: repeat(4, 1fr);
-  }
-  .playing .pad {
-    grid-row: 1/5;
-  }
-  .pad.cross {
-    grid-template-columns: repeat(3, 1fr) 1.65fr;
-    grid-template-rows: repeat(3, 1fr);
-  }
-  .pad.cross [data-key='a'] {
-    grid-column: 4;
-    grid-row: 1/4;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1234,5 +1220,182 @@ canvas {
 @media (max-width: 365px) {
   .remote:not(.playing) .identity {
     font-size: 0.9em;
+  }
+}
+.gripTip {
+  display: none;
+}
+.directions {
+  display: contents;
+}
+.pad .jump,
+.thumb {
+  display: none;
+}
+@media (orientation: landscape) {
+  .phone .playing {
+    --dial: min(56vh, 28vw);
+    width: 100%;
+    height: 100%;
+    border: none;
+    border-radius: 0;
+    background:
+      radial-gradient(ellipse at 20% 55%, #233459, transparent 39%),
+      radial-gradient(ellipse at 82% 54%, #233040, transparent 39%), #0c1020;
+    display: flex;
+    justify-content: center;
+    gap: 1.2em;
+    position: relative;
+  }
+  .playing .identity {
+    position: absolute;
+    top: 6%;
+    left: 5%;
+    font-size: 1em;
+  }
+  .playing .identity span {
+    color: var(--lime);
+  }
+  .playing .options {
+    position: absolute;
+    right: 5%;
+    top: 5%;
+    font-size: 0.97em;
+    z-index: 2;
+  }
+  .playing h2 {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.42em;
+    font-size: 1.36em;
+  }
+  .playing #clock {
+    font: 900 2.5em/1 Arial;
+  }
+  .playing .how {
+    display: none;
+  }
+  .playing .gripTip {
+    display: block;
+    width: 26%;
+    font-size: 0.9em;
+    margin: 0;
+    text-wrap: balance;
+  }
+  .playing .pad {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .playing .pad button {
+    position: absolute;
+    border-radius: 50%;
+    display: flex;
+  }
+  .playing .pad [data-key='a'] {
+    right: 7%;
+    top: 55%;
+    margin-top: calc(var(--dial) * -0.41);
+    width: calc(var(--dial) * 0.82);
+    height: calc(var(--dial) * 0.82);
+    font-size: 1.88em;
+    box-shadow:
+      0 0.2em #95a932,
+      0 0.4em 1em #0008,
+      0 0 0 0.35em #151a2c,
+      0 0 0 0.4em #ffffff25,
+      inset 0 0.1em #fff9;
+  }
+  .playing .pad [data-key='a'] small {
+    font-size: 0.41em;
+  }
+  .playing .pad .jump {
+    bottom: 6%;
+    right: calc(9% + var(--dial) * 0.78);
+    width: calc(var(--dial) * 0.46);
+    height: calc(var(--dial) * 0.46);
+    font-size: 1.32em;
+    background: linear-gradient(#49c9ff, #3487ff);
+    box-shadow:
+      0 0.18em #2357aa,
+      0 0 0 0.35em #181e32;
+  }
+  .playing .analog .directions {
+    display: block;
+    position: absolute;
+    top: 55%;
+    left: 5%;
+    margin-top: calc(var(--dial) * -0.5);
+    width: var(--dial);
+    height: var(--dial);
+    touch-action: none;
+    border-radius: 50%;
+    background: radial-gradient(circle, #0d1329 36%, #212c49 37%, #111a30 65%, #47577c 67%, #171f36 68%);
+    box-shadow:
+      0 0.35em 1.4em #040b1e,
+      inset 0 0 0 0.1em #7286b04d;
+  }
+  .analog .directions button {
+    width: 23%;
+    height: 23%;
+    background: none;
+    box-shadow: none;
+    border: none;
+    color: #90a7d6;
+    top: 38.5%;
+    left: 38.5%;
+    font-size: 1.25em;
+  }
+  .analog .directions button.down {
+    color: var(--lime);
+    filter: none;
+  }
+  .analog .directions [data-key='l'] {
+    left: 2%;
+  }
+  .analog .directions [data-key='r'] {
+    left: 75%;
+  }
+  .analog .directions [data-key='u'] {
+    top: 2%;
+  }
+  .analog .directions [data-key='d'] {
+    top: 75%;
+  }
+  .analog .thumb {
+    display: block;
+    position: absolute;
+    inset: 26%;
+    pointer-events: none;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 42%, #2c3d64 44%, #465983 47%, #6076a1 54%, #2c395b 65%);
+    box-shadow:
+      inset 0 0.16em #a0b8e6,
+      0 0.34em #17203a,
+      0 0.6em 1em #000a;
+  }
+  .playing .taps .directions button {
+    width: calc(var(--dial) * 0.53);
+    height: calc(var(--dial) * 0.53);
+    top: 55%;
+    margin-top: calc(var(--dial) * -0.265);
+    left: 3%;
+    font-size: 1.38em;
+    box-shadow:
+      0 0.22em #18233e,
+      0 0.42em 0.68em #0005,
+      inset 0 0.1em #aecaff66;
+  }
+  .playing .taps .directions [data-key='r'] {
+    left: calc(4% + var(--dial) * 0.53);
+  }
+  .playing .taps.stride .directions button {
+    background: linear-gradient(150deg, #51b3ff, #2350c5);
+  }
+  .playing .stride.jumpNow [data-key='a'] {
+    box-shadow:
+      0 0 1.6em #55ffdc99,
+      0 0.2em #158974;
   }
 }
