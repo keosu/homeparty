@@ -1,0 +1,651 @@
+const $ = (id) => document.getElementById(id)
+const phone = window.pages ? !!window.pages.joinID : ['/p', '/phone'].includes(location.pathname)
+const titles = ['飞龙冲冲冲', '萝卜保卫战', '星际反应王', '摇摇小马杯', '泡泡夺宝岛', '雪球大作战']
+const captions = [
+  '躲乌云 · 接星星',
+  '发射豌豆 · 守菜园',
+  '看指令 · 拼手速',
+  '摇一摇 · 跳跨栏',
+  '放泡泡 · 抢宝石',
+  '冻小怪 · 滚雪球',
+]
+const rules = [
+  '左右移动接星星和宝石，开护盾撞乌云也能得分！',
+  '左右瞄准，按住发射。一起拦住小怪，守住 10 点生命！',
+  '看电视上的指令，抢按左、右或星星。每题只能按一次！',
+]
+rules.push(
+  '连续轻摇或点踏步加速，看到「跳」按跨栏！',
+  '四向走位放泡泡，躲开十字水花，抢宝石！',
+  '↑ 跳 ↓ 下穿，按住发射冻住小怪，碰雪球推走！',
+)
+const actions = ['护盾', '发射', '星星', '跨栏', '泡泡', '发射']
+function updateRoom(r) {
+  room = r
+  if (state) render()
+}
+function modeButton(s) {
+  return `<button data-op="mode" class="mode ${s.cup ? 'tour' : ''}">${s.cup ? '🏆 六项巡回赛' : '单局自由玩'} <span>⇄</span></button>`
+}
+function resultScore(s, p) {
+  if (s.game === 3) return p.finish ? p.finish.toFixed(2) + ' 秒' : Math.floor(p.meters) + ' 米'
+  return p.score + ' 分'
+}
+function liveScore(s, p) {
+  return s.game === 3 ? (p.finish ? '完赛' : Math.floor(p.meters) + 'm') : p.score + ' 分'
+}
+function pad(s) {
+  const button = (key, inside) => `<button data-key="${key}">${inside}</button>`
+  const step = s.game === 3
+  return `<div class="pad ${s.game > 3 ? 'cross' : step ? 'stride' : ''}">
+ ${button('a', (s.game === 2 ? '★' : actions[s.game]) + '<small id="cool"></small>')}
+ ${button('l', step ? '踏步' : icon('left'))}${button('r', step ? '踏步' : icon('right'))}
+ ${s.game > 3 ? button('u', s.game === 5 ? '跳' : icon('left')) + button('d', s.game === 5 ? '下' : icon('right')) : ''}</div>`
+}
+const colors = [
+  '#ff5049',
+  '#208bff',
+  '#ffb30d',
+  '#9956ef',
+  '#14bf81',
+  '#f753ad',
+  '#7342b2',
+  '#344976',
+  '#298169',
+  '#d25b24',
+]
+const paths = {
+  sound: 'M4 9h4l5-5v16l-5-5H4z M17 8q4 4 0 8 M20 5q7 7 0 14',
+  mute: 'M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6',
+  full: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
+  scan: 'M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M3 12h18',
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
+  check: 'M4 12l5 5L20 6',
+  wifi: 'M2 8Q12 0 22 8M6 12Q12 7 18 12M10 16Q12 14 14 16M12 20h.1',
+  user: 'M8 8a4 4 0 1 1 8 0a4 4 0 1 1-8 0M4 21q0-8 8-8t8 8Z',
+  back: 'M10 5l-7 7 7 7M4 12h17',
+  play: 'M6 3L20 12 6 21Z',
+  clock: 'M12 7v6l4 2M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0',
+}
+function icon(k) {
+  return `<svg class="icon" viewBox="0 0 24 24"><path d="${paths[k]}" stroke="currentColor" stroke-width="2.6" fill="${k === 'play' ? 'currentColor' : 'none'}" stroke-linejoin="round" stroke-linecap="round"/></svg>`
+}
+let ws,
+  state,
+  me,
+  host,
+  room,
+  last = '',
+  muted = localStorage.mute === 'yes',
+  audio,
+  notice,
+  touch = {},
+  motion = false
+const token =
+  localStorage.partyToken ||
+  (localStorage.partyToken = Date.now().toString(36) + Math.random().toString(36).slice(2))
+document.body.className = phone ? 'phone' : 'tv'
+$('sky').innerHTML = scenery()
+function tell(t) {
+  $('toast').textContent = t
+  clearTimeout(notice)
+  notice = setTimeout(() => ($('toast').textContent = ''), 2400)
+}
+function unlock() {
+  if (!window.AudioContext) return
+  audio = audio || new AudioContext()
+  if (audio.state === 'suspended') audio.resume()
+}
+function tone(f = 570, d = 0.11) {
+  if (!audio || muted) return
+  const a = audio.createOscillator(),
+    v = audio.createGain()
+  a.frequency.value = f
+  a.type = 'sine'
+  a.connect(v)
+  v.connect(audio.destination)
+  v.gain.setValueAtTime(0.09, audio.currentTime)
+  v.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + d)
+  a.start()
+  a.stop(audio.currentTime + d)
+}
+// Quiet, game-specific arpeggios. Use the match clock to follow pauses.
+let beat = -1
+function soundtrack(s) {
+  if (!audio || muted || phone || audio.state !== 'running' || s.phase !== 'play') return
+  const step = Math.floor((100 - s.time) * [3.2, 3.6, 2.5, 4, 3.8, 3.2][s.game])
+  if (step === beat) return
+  beat = step
+  const chords = [
+    [0, 4, 7, 12],
+    [5, 9, 12, 16],
+    [9, 12, 16, 19],
+    [7, 11, 14, 19],
+  ]
+  const chord = chords[Math.floor(step / 8) % 4],
+    note = [0, 2, 1, 3, 2, 1, 3, 2][step % 8]
+  const root = [220, 196, 146.83, 246.94, 174.61, 164.81][s.game]
+  const voice = audio.createOscillator(),
+    v = audio.createGain(),
+    now = audio.currentTime
+  voice.type = step % 4 === 0 ? 'triangle' : 'sine'
+  voice.frequency.value = root * Math.pow(2, chord[note] / 12) * (step % 4 === 0 ? 0.5 : 1)
+  v.gain.setValueAtTime(0.001, now)
+  v.gain.exponentialRampToValueAtTime(0.032, now + 0.018)
+  v.gain.exponentialRampToValueAtTime(0.001, now + 0.22)
+  voice.connect(v)
+  v.connect(audio.destination)
+  voice.start()
+  voice.stop(now + 0.23)
+}
+function send(cmd, props = {}) {
+  if (ws?.readyState === 1) ws.send(JSON.stringify({ cmd, ...props }))
+}
+function connect() {
+  ws = window.pages
+    ? window.pages.socket(updateRoom)
+    : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws')
+  if (phone) $('toast').textContent = '正在连接电视…'
+  ws.onopen = () => send('hello', { tv: !phone, token: phone ? token : undefined })
+  ws.onclose = (e) => {
+    clearKeys()
+    if (e.code === 4001) {
+      $('app').innerHTML = '<div class="panel">已切换到另一标签页</div>'
+      return
+    }
+    $('toast').textContent = '正在重新连接…'
+    last = ''
+    setTimeout(connect, 1000)
+  }
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data)
+    const old = state
+    state = m.s
+    me = state.players.find((p) => p.id === m.id)
+    host = !phone || m.captain
+    const s = state
+    soundtrack(s)
+    if (old?.phase !== s.phase) {
+      stepReady = true
+      if (s.phase === 'play') updateKeys()
+      else clearKeys()
+      tone(s.phase === 'play' ? 940 : 690, 0.25)
+    }
+    if (old?.game !== s.game) tone()
+    if (old?.phase === 'play' && s.phase === 'result' && !phone) {
+      ;[523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.32), 120 * (i + 1)))
+    }
+    if (s.phase === 'ready' && Math.ceil(old?.time) !== Math.ceil(s.time)) tone(460)
+    if (s.phase === 'play' && old?.phase === 'play') {
+      if (!phone) {
+        const fx = s.fx[s.fx.length - 1]
+        if (fx && fx.uid > (old.fx[old.fx.length - 1]?.uid ?? -1)) {
+          tone(fx.n < 0 ? 164 : fx.n >= 3 ? 988 : 784, 0.13)
+          if (fx.n >= 3) setTimeout(() => tone(1318, 0.13), 70)
+        }
+      }
+      if (!phone && s.game === 3) {
+        if (s.players.some((p, i) => p.jump > old.players[i]?.jump)) tone(580, 0.16)
+        if (s.players.some((p, i) => p.hit > old.players[i]?.hit)) tone(110, 0.23)
+        if (s.players.some((p, i) => p.boost > old.players[i]?.boost)) {
+          tone(782)
+          setTimeout(() => tone(1046, 0.24), 90)
+        }
+      }
+      if (!phone && s.game === 4) {
+        if (s.items.length > old.items.length) tone(390)
+        if (s.splash.length > old.splash.length) {
+          tone(210, 0.23)
+          setTimeout(() => tone(134, 0.22), 90)
+        }
+        if (s.players.some((p, i) => p.score > old.players[i]?.score)) tone(1050, 0.2)
+      }
+      if (!phone && s.game === 5 && s.stage !== old.stage) {
+        tone(523)
+        setTimeout(() => tone(788, 0.24), 125)
+      }
+      if (!phone && s.game === 2 && s.cue !== old.cue && s.cue >= 0) tone(740)
+      if (
+        phone &&
+        me &&
+        s.game !== 3 &&
+        me.score !== old.players.find((p) => p.id === me.id)?.score &&
+        navigator.vibrate
+      )
+        navigator.vibrate(20)
+    }
+    render()
+  }
+}
+const badge = (p) => `<b class="badge" style="--c:${colors[p.id]}">${p.id < 6 ? p.id + 1 : 'AI'}</b>`
+const brand = `<div class="brand">${logo}<span>派对</span><strong>星球</strong></div>`
+function toolsBar() {
+  return `<div class="tools"><button aria-label="声音" data-op="sound">${icon(muted ? 'mute' : 'sound')}</button><button aria-label="全屏" data-op="full">${icon('full')}</button></div>`
+}
+function lobby(s) {
+  const seats = Array.from({ length: 6 }, (_, i) => s.players.find((p) => p.id === i))
+  return `<header>${brand}${modeButton(s)}${toolsBar()}</header>
+ <section class="lobby">
+ <div class="games">
+ <div class="tabs"><button data-tab="3" class="${s.game >= 3 ? 'selected' : ''}">冒险乐园</button><button data-tab="0" class="${s.game < 3 ? 'selected' : ''}">欢乐经典</button></div>
+ <div class="cards">${titles.map((name, i) => (Math.floor(i / 3) !== Math.floor(s.game / 3) ? '' : `<button data-game="${i}" class="card ${i === s.game ? 'active' : ''}" aria-pressed="${i === s.game}">${cover(i)}<div class="info"><h2>${name}</h2><small>${captions[i]}</small></div><em>${icon('check')}</em></button>`)).join('')}</div>
+ <div class="launch"><button data-op="prev" aria-label="上一个">${icon('left')}</button><button data-op="start" class="primary">${icon('play')}${s.cup ? '开始巡回赛' : '开始游戏'}</button><button data-op="next" aria-label="下一个">${icon('right')}</button></div>
+ </div>
+ <aside class="panel">
+ <h2>${icon('scan')}扫码加入</h2>
+ <p>手机连接同一 Wi-Fi</p>
+ ${room?.qr ? `<img alt="加入游戏二维码" id="qr" src="${room.qr}">` : '<button id="qr" data-op="retry">连接手柄<br>重试配对</button>'}
+ <div class="url">${room?.url.replace(/^https?:\/\//, '') || ''}</div>
+ <div class="count">${icon('user')}已加入 <strong>${s.players.length} / 6</strong></div>
+ <div class="seats">${seats.map((p) => (p ? badge(p) : '<b>+</b>')).join('')}</div>
+ </aside>
+ </section>
+ <footer><kbd>←</kbd><kbd>→</kbd> 选择游戏　<kbd>↑</kbd> 切换赛制　 <kbd>OK</kbd> 开始　 <span>·</span>　${s.players.length ? '最先加入的玩家是队长' : '无需手机也能单人玩'}</footer>`
+}
+function paused(s) {
+  const tips = [
+    '宝石 5 分。每连续接到 5 个道具，额外加 4 分。',
+    '皇冠怪需要打中三次。分区防守，不要放过边角。',
+    '指令出现后再按，抢在 0.65 秒以内答对多得 1 分。',
+    '每秒轻摇或点按 2 至 4 次，每 10 步加速。看到跳跃提示再按跨栏。',
+    '水花会引爆其他泡泡。躲到墙后，捡道具升级。最后 15 秒宝石双倍。',
+    '看准朝向推雪球，连击会加分。第三关注意避开有瞄准线的攻击。',
+  ]
+  return `<div class="panel break"><h1>游戏暂停</h1><h2>${titles[s.game]}</h2><p>${rules[s.game]}</p><p>${tips[s.game]}</p>
+ ${host ? '<div class="buttons"><button data-op="quit">退出本局</button><button class="primary" data-op="pause">继续游戏</button></div>' : '<p>等待队长继续</p>'}</div>`
+}
+function match(s) {
+  return `<div class="board"><div class="top"><button data-op="pause">Ⅱ　暂停</button><h2>${s.tour ? '第 ' + (s.tour.index + 1) + ' / 6 站　' : ''}${titles[s.game]}</h2><strong>${icon('clock')}<span id="clock"></span></strong></div>
+ <div class="scores">${[...s.players, ...(s.opponents || [])].map((p) => `<div>${badge(p)} <span id="score${p.id}"></span></div>`).join('')}</div>
+ <canvas id="arena" width="1400" height="700"></canvas>
+ <div class="help">${[1, 5].includes(s.game) ? '<b id="life"></b>　' : ''}${rules[s.game]} ${s.players[0]?.tv ? (s.game > 3 ? '　方向键 + OK ' : s.game === 3 ? '　← → 踏步　OK ' : '　← →　OK / 空格 ') + actions[s.game] : ''}</div>
+ ${s.phase === 'ready' ? `<div class="shade"><h2>${rules[s.game]}</h2><strong id="countdown"></strong></div>` : ''}</div>`
+}
+function route(tour) {
+  return `<div class="route">${tour.order.map((id, i) => `<div class="${i <= tour.index ? 'passed' : ''}">${cover(id)}<b>${i <= tour.index ? '✓' : i + 1}</b></div>`).join('')}</div>`
+}
+function results(s) {
+  const end = s.tour?.index === 5
+  const metric = (p) => (end ? p.stars : p.score)
+  const rank = [...s.players, ...(end ? [] : s.opponents || [])].sort((a, b) => metric(b) - metric(a))
+  let title =
+    s.game === 1
+      ? s.life
+        ? '菜园守住啦！'
+        : '菜园失守啦'
+      : s.game === 5
+        ? s.won
+          ? '雪山大胜！'
+          : '再战雪山'
+        : s.game === 3
+          ? rank[0].id >= 6
+            ? '再追一次！'
+            : '小马杯成绩'
+          : '本局排行榜'
+  if (s.tour)
+    title = end
+      ? rank.filter((p) => p.stars === rank[0].stars).length > 1
+        ? '巡回赛 · 并列第一'
+        : '巡回赛冠军 · ' + rank[0].name
+      : '第 ' + (s.tour.index + 1) + ' 站成绩'
+  const next = s.tour && !end ? '下站 · ' + titles[s.tour.order[s.tour.index + 1]] : '再来一局'
+  const confetti = Array.from(
+    { length: 42 },
+    (_, i) =>
+      `<i style="left:${(i * 37) % 100}%;background:${colors[i % 6]};animation-delay:-${((i * 23) % 53) / 10}s"></i>`,
+  ).join('')
+  return `<div class="confetti">${confetti}</div><div class="panel results"><h1>🏆 ${title}</h1>${s.tour ? route(s.tour) : ''}${rank.map((p) => `<div class="row"><span>${rank.findIndex((a) => metric(a) === metric(p)) + 1}</span>${badge(p)}${p.name}${!p.online ? '（离线）' : ''}<strong>${resultScore(s, p)} ${s.tour && p.id < 6 ? `　+${p.award}　★ ${p.stars}` : ''}</strong></div>`).join('')}
+ ${host ? '<div class="buttons"><button data-op="lobby">回大厅</button><button class="primary" data-op="start">' + next + '</button></div>' : '<p>等待队长开局</p>'}</div>`
+}
+function controller(s) {
+  if (!me) return '<div class="panel"><h2>等待空位</h2><p>大厅有空位时会自动加入</p></div>'
+  const head = `<div class="identity">${badge(me)}${me.name} ${host ? '<small>队长</small>' : ''}<span id="points"></span></div>`
+  if (s.phase === 'lobby')
+    return `<div class="remote">${head}<div class="preview">${cover(s.game)}</div><h2>${titles[s.game]}</h2><p>${rules[s.game]}</p>
+ ${host ? '<div class="launch"><button data-op="prev">' + icon('left') + '</button><button data-op="start" class="primary">开始游戏</button><button data-op="next">' + icon('right') + '</button></div>' : '<p>已加入，等待队长开始</p>'}
+ <div class="options">${host ? modeButton(s) : s.cup ? '巡回赛' : ''}${motionButton()}</div>`
+  return `<div class="remote playing">${head}<h2>${titles[s.game]} <span id="clock"></span></h2><p>${rules[s.game]}</p>
+ ${pad(s)}
+ <div class="options">${motionButton()}${host ? '<button data-op="pause">暂停</button>' : ''}</div></div>`
+}
+function motionButton() {
+  const label = motion ? '关闭体感' : isSecureContext ? '启用体感' : '体感说明'
+  return '<button data-op="motion">' + label + '</button>'
+}
+function setText(id, t) {
+  if ($(id) && $(id).textContent !== String(t)) $(id).textContent = t
+}
+function render() {
+  const s = state
+  const key = [
+    phone && me && s.phase === 'ready' ? 'play' : s.phase,
+    s.game,
+    s.cup,
+    s.tour?.index,
+    host,
+    me?.id,
+    muted,
+    motion,
+    room?.url,
+    ...s.players.map((p) => p.id + '-' + p.online),
+  ].join('/')
+  if (key !== last) {
+    if (phone && s.phase === 'play' && Object.keys(touch).length) clearKeys()
+    if (!last) $('toast').textContent = ''
+    last = key
+    $('app').innerHTML =
+      s.phase === 'pause' && (!phone || me)
+        ? paused(s)
+        : s.phase === 'result' && (!phone || me)
+          ? results(s)
+          : phone
+            ? controller(s)
+            : s.phase === 'lobby'
+              ? lobby(s)
+              : match(s)
+  }
+  if (s.phase === 'play' || s.phase === 'ready') {
+    if (s.game === 3 && phone && me) {
+      const jump =
+        !me.finish && !me.cd && !me.hit && (s.hurdles[me.hurdle] - me.meters) / me.speed < 0.93
+      document.querySelector('.pad')?.classList.toggle('jumpNow', !!jump)
+      if (jump && !jumpHint && navigator.vibrate) navigator.vibrate([35, 45, 35])
+      jumpHint = jump
+    }
+    setText('clock', Math.ceil(s.time) + 's')
+    setText('countdown', Math.ceil(s.time))
+    if (phone && me) {
+      setText('points', liveScore(s, me))
+      setText(
+        'cool',
+        s.phase === 'ready'
+          ? Math.ceil(s.time)
+          : s.game === 3
+            ? me.finish
+              ? '已完赛'
+              : me.hit
+                ? '绊倒'
+                : me.cd
+                  ? '准备落地'
+                  : (s.hurdles[me.hurdle] - me.meters) / me.speed < 0.93
+                    ? '现在跳！'
+                    : me.chain + ' 连步'
+            : s.game === 4
+              ? '范围 ' + me.reach + ' · 上限 ' + me.capacity
+              : s.game === 5
+                ? '可长按'
+                : s.game === 0
+                  ? me.shield
+                    ? '保护中'
+                    : me.cd
+                      ? me.cd.toFixed(1) + 's'
+                      : '可用'
+                  : s.game === 1
+                    ? '可长按'
+                    : me.answer
+                      ? me.answer > 0
+                        ? '答对啦'
+                        : '答错啦'
+                      : '',
+      )
+    } else if (!phone) {
+      ;[...s.players, ...(s.opponents || [])].forEach((p) =>
+        setText('score' + p.id, p.online ? liveScore(s, p) : '离线'),
+      )
+      setText('life', '♥ ' + s.life)
+    }
+  }
+}
+
+function clearKeys() {
+  touch = {}
+  tilt = ''
+  level = undefined
+  updateKeys()
+}
+function updateKeys() {
+  const keys = Object.values(touch)
+  if (tilt && !keys.includes('r') && !keys.includes('l')) keys.push(tilt)
+  document
+    .querySelectorAll('[data-key]')
+    .forEach((b) => b.classList.toggle('down', keys.includes(b.dataset.key)))
+  send('key', {
+    dir: Number(keys.includes('r')) - Number(keys.includes('l')),
+    action: keys.includes('a'),
+    dy: Number(keys.includes('d')) - Number(keys.includes('u')),
+  })
+}
+window.addEventListener('blur', clearKeys)
+document.onpointerdown = (e) => {
+  unlock()
+  const key = e.target.closest('[data-key]')
+  if (!key) return
+  e.preventDefault()
+  key.setPointerCapture(e.pointerId)
+  touch[e.pointerId] = key.dataset.key
+  updateKeys()
+}
+document.onpointermove = (e) => {
+  const held = touch[e.pointerId]
+  if (!held || held === 'a' || state.game < 4) return
+  const key = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-key]')?.dataset.key
+  if (key && key !== 'a' && key !== held) {
+    touch[e.pointerId] = key
+    updateKeys()
+  }
+}
+document.onpointerup = document.onpointercancel = (e) => {
+  if (touch[e.pointerId]) {
+    delete touch[e.pointerId]
+    updateKeys()
+  }
+}
+function choose(delta) {
+  send('select', { game: (state.game + delta + 6) % 6 })
+}
+document.onclick = (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  if (b.dataset.tab !== undefined) return send('select', { game: +b.dataset.tab })
+  if (b.dataset.game !== undefined) return send('select', { game: +b.dataset.game })
+  switch (b.dataset.op) {
+    case 'mode':
+      send('mode')
+      break
+    case 'retry':
+      window.pages?.hostLink(updateRoom)
+      break
+    case 'full':
+      if (document.fullscreenElement) document.exitFullscreen()
+      else document.documentElement.requestFullscreen?.().catch(() => tell('浏览器不支持全屏'))
+      break
+    case 'sound':
+      muted = !muted
+      localStorage.mute = muted ? 'yes' : 'no'
+      tone()
+      render()
+      break
+    case 'motion':
+      toggleMotion()
+      break
+    case 'quit':
+      if (confirm('全员退出本局，回到大厅？')) send('lobby')
+      break
+    case 'prev':
+      choose(-1)
+      break
+    case 'next':
+      choose(1)
+      break
+    case 'pause':
+    case 'start':
+    case 'lobby':
+      send(b.dataset.op)
+      break
+  }
+}
+let jumpHint = false,
+  stepReady = true,
+  lastShake = 0,
+  lastAccel,
+  tilt = '',
+  level,
+  filterX = 0
+async function toggleMotion() {
+  if (motion) {
+    motion = false
+    clearTimeout(notice)
+    $('toast').textContent = ''
+    clearKeys()
+    window.removeEventListener('devicemotion', shake)
+    render()
+    return
+  }
+  if (!isSecureContext || !window.DeviceMotionEvent)
+    return tell('体感需要 HTTPS 和运动传感器，请使用触控键')
+  try {
+    if (
+      DeviceMotionEvent.requestPermission &&
+      (await DeviceMotionEvent.requestPermission()) !== 'granted'
+    )
+      return tell('未获得体感权限')
+    motion = true
+    lastAccel = null
+    level = undefined
+    window.addEventListener('devicemotion', shake)
+    render()
+    tell(
+      state.game === 3 ? '握紧手机，轻摇踏步，点跨栏跳跃' : '左右倾斜移动，轻摇触发大按钮。请握紧手机',
+    )
+    setTimeout(() => {
+      if (motion && !lastAccel) {
+        toggleMotion()
+        tell('没有收到传感器数据，请使用触控键')
+      }
+    }, 3000)
+  } catch {
+    tell('无法开启体感，请使用触控键')
+  }
+}
+function shake(e) {
+  const a = e.accelerationIncludingGravity
+  if (!a || !motion || a.x == null || document.hidden) return
+  const v = [a.x, a.y, a.z],
+    prev = lastAccel
+  lastAccel = v
+  if (!prev || state.phase !== 'play') return
+  if (state.game === 3) {
+    const magnitude = Math.hypot(...v)
+    if (magnitude < 11.2) stepReady = true
+    if (magnitude > 13 && stepReady && Date.now() - lastShake > 175) {
+      stepReady = false
+      lastShake = Date.now()
+      send('key', { step: true, action: Object.values(touch).includes('a') })
+    }
+    return
+  }
+  if (Date.now() - lastShake < 550) return
+  if (Math.hypot(...v.map((n, i) => n - prev[i])) > 14) {
+    lastShake = Date.now()
+    touch.shake = 'a'
+    updateKeys()
+    setTimeout(() => {
+      delete touch.shake
+      updateKeys()
+    }, 130)
+    return
+  }
+  if ([2, 4].includes(state.game)) return
+  const angle = ((screen.orientation?.angle || window.orientation || 0) * Math.PI) / 180
+  const horizontal = a.x * Math.cos(angle) - a.y * Math.sin(angle)
+  // Android and iOS report gravity with opposite signs.
+  if (level === undefined) {
+    level = { x: horizontal, sign: a.z >= 0 ? -1 : 1, angle }
+    filterX = 0
+  }
+  if (angle !== level.angle) {
+    clearKeys()
+    return
+  }
+  filterX = 0.8 * filterX + 0.2 * (horizontal - level.x) * level.sign
+  const next = Math.abs(filterX) < 1 ? '' : filterX > 1.8 ? 'r' : filterX < -1.8 ? 'l' : tilt
+  if (next !== tilt) {
+    tilt = next
+    updateKeys()
+  }
+}
+const keys = {
+  ArrowUp: 'u',
+  ArrowDown: 'd',
+  ArrowLeft: 'l',
+  ArrowRight: 'r',
+  Enter: 'a',
+  ' ': 'a',
+  Select: 'a',
+  Accept: 'a',
+}
+function remoteKey(e) {
+  return e.key && e.key !== 'Unidentified'
+    ? e.key
+    : { 13: 'Enter', 23: 'Enter', 37: 'ArrowLeft', 39: 'ArrowRight' }[e.keyCode]
+}
+document.onkeydown = (e) => {
+  if (!state || phone) return
+  unlock()
+  if (['Escape', 'Backspace', 'BrowserBack'].includes(e.key)) {
+    e.preventDefault()
+    send('lobby')
+    return
+  }
+  if (
+    e.key === 'p' ||
+    e.key === 'MediaPlayPause' ||
+    (keys[remoteKey(e)] === 'a' &&
+      (state.phase === 'pause' || (state.phase === 'play' && !state.players[0]?.tv)))
+  ) {
+    e.preventDefault()
+    if (!e.repeat) send('pause')
+    return
+  }
+  const key = keys[remoteKey(e)]
+  if (!key) return
+  e.preventDefault()
+  if (e.repeat) return
+  if (state.phase === 'lobby' || state.phase === 'result') {
+    if (key === 'u' || key === 'd') send('mode')
+    else if (key === 'a') send('start')
+    else if (state.phase === 'result') send('lobby')
+    else choose(key === 'l' ? -1 : 1)
+  } else {
+    touch[remoteKey(e)] = key
+    updateKeys()
+  }
+}
+document.onkeyup = (e) => {
+  if (touch[remoteKey(e)]) {
+    delete touch[remoteKey(e)]
+    updateKeys()
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearKeys()
+  else keepAwake()
+})
+async function keepAwake() {
+  if (!navigator.wakeLock || document.hidden) return
+  try {
+    await navigator.wakeLock.request('screen')
+  } catch {}
+}
+keepAwake()
+window.addEventListener('pagehide', clearKeys)
+if (!phone && !window.pages)
+  fetch('/room')
+    .then((r) => r.json())
+    .then((r) => {
+      room = r
+      if (state) render()
+    })
+    .catch(() => tell('二维码加载失败，请刷新'))
+connect()
