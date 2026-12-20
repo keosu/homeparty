@@ -19,36 +19,18 @@ if (!phone) {
     }
     sprites[name] = im
   }
-  sprite('player2', bunny, 330)
-  colors.forEach((c, id) => {
-    const dark = ['#cf3134', '#184bb4', '#c17300', '#6b28ac', '#058561', '#c22478'][id]
-    const coat = gradient('coat', c, dark)
-    sprite(
-      'dragon' + id,
-      '<defs>' +
-        coat +
-        '</defs>' +
-        dragon.replace(/url\(#red\)/g, 'url(#coat)').replace(/#682d32/g, dark),
-      330,
-    )
-    sprite(
-      'radish' + id,
-      radish
-        .replace('#fa4246', c)
-        .replace('#ff4748', dark)
-        .replace(/#34517b/g, c),
-      330,
-    )
-    sprite('bunny' + id, bunny.replace(/url\(#pink\)/g, c).replace('#7755fc', dark), 330)
+  const scenes = Array.from({ length: 6 }, (_, i) => {
+    const img = new Image()
+    img.src = './scene' + i + '.webp'
+    return img
   })
-  Object.entries({ star, gem, storm, blob, planet, tree, cloud, glint }).forEach(([k, body]) =>
-    sprite(k, body, { planet: 220, tree: 330, cloud: 210 }[k]),
-  )
-  sprite(
-    'boss',
-    blob +
-      '<path d="M-21 -30L-28 -57L-10 -45L0 -58L11 -45L28 -57L20 -30Z" stroke="#783b27" fill="url(#gold)" stroke-width="3"/>',
-  )
+  sprite('player2', pilot('#943ffd', false), 330)
+  colors.slice(0, 6).forEach((c, i) => {
+    sprite('jet' + i, ship(c), 330)
+    sprite('tank' + i, turret(c), 330)
+    sprite('pilot' + i, pilot(c, false), 330)
+  })
+  Object.entries({ star, gem, storm, blob, boss, glint }).forEach(([k, body]) => sprite(k, body))
   let ctx, t
   function draw(name, x, y, w, a = 0) {
     const img = sprites[name]
@@ -80,46 +62,27 @@ if (!phone) {
     ctx.fillStyle = fill
     ctx.fillText(text, x, y)
   }
+  function scene(i, opacity = 0.45) {
+    const img = scenes[i]
+    rect(0, 0, 1000, 500, '#080922')
+    if (img.naturalWidth) ctx.drawImage(img, 0, 0, 1000, 500)
+    rect(0, 0, 1000, 500, 'rgba(5,6,24,' + opacity + ')')
+  }
   function backdrop(i) {
-    const g = ctx.createLinearGradient(0, 0, 0, 500)
-    const c = [
-      ['#25b5fc', '#cdfbff'],
-      ['#55d4f1', '#f8ffb0'],
-      ['#191556', '#8157dd'],
-    ][i]
-    g.addColorStop(0, c[0])
-    g.addColorStop(1, c[1])
-    rect(0, 0, 1000, 500, g)
-    if (i === 2) {
-      for (let n = 1; n < 120; n++) {
-        const r = 1.5 + Math.cos(n * 42 + t * 2)
-        oval((n * 127) % 1000, (n * n * 57) % 500, r, r, '#ffffffaa')
+    scene(i, i === 2 ? 0.49 : 0.63)
+    if (i === 0) {
+      for (let k = 0; k < 72; k++) {
+        const x = (k * 149) % 1000,
+          y = (k * 451 + t * (91 + k * 2)) % 525
+        rect(x, y, 1.6, 4 + (k % 14), '#bbffff84')
       }
-      draw('planet', 144, 131, 210, -0.4 + t * 0.015)
-      draw('planet', 920, 276, 120, 0.42)
-      oval(500, 667, 680, 288, '#a786fd')
-      oval(315, 455, 83, 20, '#906cea')
-      oval(810, 476, 93, 28, '#906cea')
-      return
     }
-    oval(821, 84, 60, 60, '#fff697')
-    for (let n = 0; n < 8; n++)
-      draw('cloud', ((n * 421 + 1300 - t * (10 + n)) % 1300) - 150, 90 + ((n * 97) % 238), 120 + n * 19)
-    for (let n = 0; n < 7; n++) oval(n * 191 - 44, 489, 183, 143 + 79 * Math.cos(n * 4), '#71dfcd')
-    if (!i) {
-      for (let n = 0; n < 6; n++) oval(n * 216, 537, 194, 114 + 36 * Math.sin(n * 4), '#49c5d8')
-      for (let n = 0; n < 18; n++) draw('glint', (n * 137) % 1000, (n * 139 + t * 65) % 520, 54)
-      return
-    }
-    oval(500, 580, 860, 328, '#a0ec63')
-    for (let n = 0; n < 10; n++) draw('tree', n * 114, 312 + 17 * Math.sin(n), 148 + 36 * Math.cos(n))
-    rect(0, 296, 1000, 204, '#88db5a')
-    for (let n = 0; n < 48; n++) oval((n * 79) % 1000, 310 + ((n * n * 43) % 190), 9, 3, '#68ce4d')
-    rect(0, 456, 1000, 20, '#ca7838')
-    for (let n = 0; n < 26; n++) {
-      rect(n * 40, 442, 32, 58, '#ffba5a')
-      rect(n * 40, 442, 32, 6, '#ffdd8b')
-      oval(n * 40 + 16, 465, 4, 4, '#ad613a')
+    if (i === 1) {
+      for (let j = 0; j < 20; j++) {
+        rect(j * 50, 462, 48, 38, '#17182b')
+        rect(j * 50, 462, 48, 4, '#fd9e41')
+        rect(j * 50 + 6, 472, 36, 2, '#9a5286')
+      }
     }
   }
   function prompt(s) {
@@ -158,11 +121,11 @@ if (!phone) {
   function loadEvent(id) {
     if (loaded.has(id)) return
     loaded.add(id)
-    if (id === 3)
+    if (id === 3) {
       for (let i = 0; i < 8; i++)
-        for (let j = 0; j < 4; j++) sprite('pony' + i + j, pony(palette[i], [4, 25, 4, -27][j]), 350)
-    else
-      for (let i = 0; i < palette.length; i++) sprite('pet' + id + i, critter(palette[i], id === 5), 326)
+        for (let j = 0; j < 8; j++) sprite('pony' + i + j, pony(palette[i], (j * Math.PI) / 4), 374)
+    } else
+      for (let i = 0; i < palette.length; i++) sprite('pet' + id + i, pilot(palette[i], id === 5), 326)
     if (id === 4) sprite('bubble', bubble)
   }
   function wash(a, b) {
@@ -187,38 +150,48 @@ if (!phone) {
     const racers = [...s.players, ...s.opponents],
       h = 368 / racers.length
     const front = Math.max(...racers.map((p) => p.meters))
-    wash('#52d3ff', '#fff8b1')
-    oval(830, 48, 36, 36, '#fff8ac')
-    for (let j = 0; j < 8; j++) {
-      const x = 1150 - ((j * 167 + front * 1.3) % 1336)
-      draw('cloud', x, 47 + (j % 3) * 15, 106 + (j % 4) * 20)
-      oval(x, 143, 153, 52 + (j % 3) * 15, j % 2 ? '#57c797' : '#70d987')
+    scene(3, 0.24)
+    if (scenes[3].naturalWidth) {
+      ctx.drawImage(scenes[3], 0, 275, 1400, 289, 0, 0, 1000, 120)
+      rect(0, 0, 1000, 120, '#0909284a')
     }
-    for (let j = 0; j < 18; j++) {
-      const x = 1080 - ((j * 63 + front * 3) % 1134)
-      draw('tree', x, 125, 95 + 24 * (j % 2))
-      if (j % 3 === 0) {
-        rect(x, 50, 4, 76, '#fff')
+    for (let j = 0; j < 44; j++) {
+      const x = 1080 - ((j * 29 + front * 1.4) % 1276)
+      const y = 60 + Math.sin(173 * j) * 22
+      rect(x, y, 26, 115 - y, '#13132ecc')
+      rect(x + 1, y + 4, 2, 37, j % 3 ? '#ff62c566' : '#46edffbc')
+      for (let k = 0; k < 6; k++) rect(x + 7, y + 3 + k * 8, 9 + (k % 3) * 3, 2, '#ff95cd7a')
+    }
+    for (let j = 0; j < 26; j++) {
+      const x = 1080 - ((j * 51 + front * 6) % 1326)
+      rect(x, 84, 3, 48, '#111530')
+      rect(x - 14, 79, 32, 9, '#131734')
+      rect(x - 12, 81, 28, 4, '#8cffff')
+      for (let k = 0; k < 6; k++) rect(x - 12 + 5 * k, 81, 2, 4, 'white')
+    }
+    rect(0, 113, 1000, 20, '#14142d')
+    rect(0, 108, 1000, 4, '#ff46a1')
+    rect(0, 111, 1000, 2, '#ffe9fc')
+    for (let j = 0; j < 20; j++) {
+      const x = 1060 - ((j * 77 + front * 10) % 1540)
+      for (let k = 0; k < 4; k++)
         path(
           [
-            [x + 4, 49],
-            [x + 39, 60],
-            [x + 4, 73],
+            [x + k * 10, 116],
+            [x + k * 10 + 6, 116],
+            [x + k * 10 + 11, 128],
+            [x + k * 10 + 5, 128],
           ],
-          palette[j % 6],
+          '#ccfa4b',
         )
-      }
     }
-    rect(0, 107, 1000, 25, '#7fbe38')
-    for (let j = 0; j < 30; j++) rect(j * 44 - ((front * 6) % 44), 103, 8, 29, '#fff3dc')
-    rect(0, 110, 1000, 7, '#fff')
     // Keep runners together in one camera while preserving a readable jump window.
     const back = Math.min(...racers.filter((p) => p.online).map((p) => p.meters), front)
     const scale = Math.min(14, 655 / (front - back + 12))
     const start = Math.max(0, back - 4)
     const screen = (m) => 136 + (m - start) * scale
     const lead = racers.slice().sort((a, b) => b.score - a.score)[0]
-    label('彩虹杯   ·   360 米', 131, 29, 23)
+    label('NEON   /   360 M', 131, 29, 23)
     label(
       front >= 310 ? '最后冲刺！' : '领先  ' + (lead.id < 6 ? lead.id + 1 + ' 号' : lead.name),
       853,
@@ -228,18 +201,41 @@ if (!phone) {
     )
     rect(297, 23, 405, 10, '#28637c')
     rect(297, 23, (405 * front) / 360, 10, '#ffce26')
+    for (const h of s.hurdles) rect(297 + (405 * h) / 360, 19, 2, 18, '#ffed98')
     for (const p of racers) oval(297 + (405 * p.meters) / 360, 28, 8, 8, palette[p.id])
     racers.forEach((p, j) => {
       const y = 132 + j * h,
         base = y + h * 0.8,
         x = screen(p.meters),
-        w = Math.min(h * 1.08, 158)
-      rect(0, y, 1000, h, j % 2 ? '#ef9353' : '#ffa965')
-      rect(0, y, 1000, 3, '#ffe9b0')
+        w = Math.min(h * 1.22, 178)
+      const track = ctx.createLinearGradient(0, y, 0, y + h)
+      track.addColorStop(0, '#2b2a50')
+      track.addColorStop(0.58, '#121329')
+      track.addColorStop(1, '#30315b')
+      rect(0, y, 1000, h, track)
+      const reflection = ctx.createLinearGradient(0, 0, 1000, 0)
+      reflection.addColorStop(0, '#fc4cac12')
+      reflection.addColorStop(0.6, '#ad67cd22')
+      reflection.addColorStop(0.94, '#00acfc11')
+      rect(0, y, 1000, h, reflection)
+      rect(0, y + 4, 1000, 2, '#201740')
+      for (let z = 0; z < 12; z++) {
+        const u = z * 119 - ((start * scale) % 119)
+        path(
+          [
+            [u, y],
+            [u + 1, y],
+            [u + 1 + (u - 500) * 0.1, y + h],
+            [u + (u - 500) * 0.1, y + h],
+          ],
+          '#bacfff22',
+        )
+      }
+      rect(0, y, 1000, 3, '#836cbe')
       for (let k = 0; k < 18; k++) {
         const u = k * 74 - ((start * scale + j * 13) % 74)
-        rect(u, base + 4, 36, 3, '#ffce86')
-        rect(u + 25, y + 12, 19, 3, '#e776415c')
+        rect(u, base + 4, 36, 3, '#96b8fe7e')
+        rect(u + 25, y + 12, 19, 3, '#78baf549')
       }
       const end = screen(360)
       for (let k = 0; k < 6; k++)
@@ -255,16 +251,18 @@ if (!phone) {
         const u = screen(m)
         if (u < 0 || u > 1020) continue
         const z = Math.min(h * 0.38, 41)
-        rect(u - 5, base - z, 10, z, '#7f3634')
-        rect(u - 10, base - 3, 20, 6, '#7f3634')
-        rect(u - 15, base - z, 30, 12, 'white')
+        rect(u - 5, base - z, 10, z, '#6978a8')
+        rect(u - 10, base - 3, 20, 6, '#6978a8')
+        rect(u - 4, base - z, 8, z, '#ff526c')
+        rect(u - 30, base - 6, 60, 6, '#ff3c7670')
+        rect(u - 16, base - z, 33, 12, '#fff')
         for (let i = 0; i < 3; i++) rect(u - 15 + i * 12, base - z, 6, 12, '#ef3935')
       }
       if (!p.online) return
-      const cycle = p.meters * 0.42
+      const cycle = p.meters * 0.22
       const jump = Math.sin((p.jump / 1.05) * Math.PI)
-      const py = base - w * 0.33 - Math.abs(Math.sin(cycle * Math.PI)) * 4 - jump * w * 0.54
-      oval(x, base, w * 0.37, w * 0.064, '#7e302855')
+      const py = base - w * 0.225 - Math.abs(Math.sin(cycle * Math.PI)) * 5 - jump * w * 0.43
+      oval(x, base, w * 0.37, w * 0.064, '#07051acc')
       for (let k = 0; k < 6; k++) {
         const age = (t * 2 + k * 0.17) % 1
         if (!p.finish)
@@ -273,13 +271,19 @@ if (!phone) {
             base - 12 * age - (k % 3) * 3,
             8 * age + 2,
             4 * age + 1,
-            p.boost ? '#fff95a' : '#ffe4a7a0',
+            p.boost ? '#fff95a' : palette[p.id] + '95',
           )
+      }
+      if (p.boost) {
+        const trail = ctx.createLinearGradient(x - 194, 0, x, 0)
+        trail.addColorStop(0, 'transparent')
+        trail.addColorStop(1, palette[p.id] + 'd8')
+        rect(x - 194, py - 10, 180, 24, trail)
       }
       if (p.boost)
         for (let k = 0; k < 3; k++) rect(x - w * 0.57 - 18 * (k % 2), py + 12 * k, 45, 4, '#fff7ab')
       draw(
-        'pony' + p.id + (p.jump ? 1 : Math.floor(cycle * 4) % 4),
+        'pony' + p.id + (p.jump ? 2 : Math.floor(cycle * 8) % 8),
         x,
         py,
         w,
@@ -287,6 +291,18 @@ if (!phone) {
       )
       pin(p, x - w * 0.45, py - 9, 13)
       const gap = (s.hurdles[p.hurdle] - p.meters) / p.speed
+      if (gap > 0 && gap < 0.93 && !p.jump) {
+        const px = screen(s.hurdles[p.hurdle])
+        const top = base - Math.min(h * 0.38, 41) - 18
+        path(
+          [
+            [px - 12, top - 10],
+            [px + 12, top - 10],
+            [px, top + 3],
+          ],
+          '#deff43',
+        )
+      }
       const tag = p.finish
         ? p.finish.toFixed(2) + ' 秒'
         : p.hit
@@ -294,30 +310,34 @@ if (!phone) {
           : !p.jump && gap < 0.93
             ? '跳！'
             : p.boost
-              ? '冲刺！'
+              ? p.perfect > 0
+                ? '完美跨栏'
+                : '冲刺！'
               : p.chain >= 3
                 ? p.chain + ' 连步'
                 : ''
       if (tag) label(tag, x + w * 0.64, py - 8, 19, p.hit ? '#ffa7ab' : '#fffc83')
-      rect(0, y + 2, 65, h - 2, '#703d47c9')
-      label(Math.floor(p.meters) + 'm', 32, y + h / 2, 16)
+      rect(0, y + 2, 65, h - 2, '#101022e6')
+      label(Math.floor(p.meters) + 'm', 32, y + h / 2 - 6, 16)
+      for (let k = 0; k < 10; k++)
+        rect(9 + 5 * k, y + h / 2 + 10, 3, 6, p.boost || k < p.chain % 10 ? '#dcff45' : '#67698b')
     })
   }
   function reef(s) {
-    wash('#1361a7', '#39d8e0')
+    scene(4)
     const xy = (i) => [60 + (i % 17) * 55, 30 + Math.floor(i / 17) * 55]
     for (let i = 0; i < 153; i++) {
       const [x, y] = xy(i),
         ty = s.grid[i]
-      rect(x - 27.5, y - 27.5, 55, 55, i % 2 ? '#b0f2cd' : '#92eab9')
+      rect(x - 27.5, y - 27.5, 55, 55, i % 2 ? '#151d39' : '#19274b')
       if (ty === '#' || ty === 'B') {
         const crate = ty === 'B'
-        const edge = crate ? '#af5327' : '#15789a'
+        const edge = crate ? '#963c38' : '#111732'
         rect(x - 26, y - 25, 52, 52, edge)
-        rect(x - 24, y - 25, 48, 44, crate ? '#ffa936' : '#46cacf')
-        rect(x - 22, y - 25, 44, 6, crate ? '#fff291' : '#a8ffef')
+        rect(x - 24, y - 25, 48, 44, crate ? '#fa7840' : '#265578')
+        rect(x - 22, y - 25, 44, 6, crate ? '#ffcd7a' : '#5eedf5')
         if (crate) {
-          rect(x - 18, y - 13, 36, 25, '#dc7228')
+          rect(x - 18, y - 13, 36, 25, '#813033')
           path(
             [
               [x - 22, y + 10],
@@ -330,7 +350,7 @@ if (!phone) {
           for (const dx of [-18, 18]) oval(x + dx, y - 18, 2, 2, edge)
         } else {
           draw('glint', x - 11, y - 12, 46)
-          oval(x + 8, y + 6, 8, 5, '#33abbc')
+          oval(x + 8, y + 6, 8, 5, '#152943')
         }
       } else if (ty === 'G') draw('gem', x, y + Math.sin(t * 4 + i) * 3, 65)
       else if (ty !== '.') {
@@ -388,6 +408,11 @@ if (!phone) {
   }
   function glacier(s) {
     wash(['#393691', '#613587', '#082465'][s.stage - 1], ['#68e8fd', '#ffa2bd', '#20d4b1'][s.stage - 1])
+    if (scenes[5].naturalWidth) {
+      ctx.globalAlpha = 0.65
+      ctx.drawImage(scenes[5], 0, 0, 1000, 500)
+      ctx.globalAlpha = 1
+    }
     for (let j = 0; j < 3; j++) {
       ctx.beginPath()
       for (let x = 0; x < 1020; x += 12)
@@ -395,30 +420,6 @@ if (!phone) {
       ctx.lineWidth = 14
       ctx.strokeStyle = ['#95ffdf38', '#f6abff42', '#ffffff18'][j]
       ctx.stroke()
-    }
-    oval(773, 71, 46, 46, '#fff9cf')
-    for (let j = 0; j < 7; j++) {
-      const x = 178 * j,
-        top = 92 + Math.cos(j * 4) * 44
-      path(
-        [
-          [x - 220, 410],
-          [x, top],
-          [x + 220, 410],
-        ],
-        j % 2 ? '#638dce' : '#5480c8',
-      )
-      path(
-        [
-          [x - 65, top + 96],
-          [x, top],
-          [x + 67, top + 96],
-          [x + 11, top + 66],
-          [x - 5, top + 86],
-          [x - 23, top + 61],
-        ],
-        '#c4f3ff',
-      )
     }
     for (let j = 0; j < 91; j++)
       oval(
@@ -530,13 +531,7 @@ if (!phone) {
         oval(x, y + 36, 40, 10, '#16245035')
         oval(x, y + 35, 37, 7, c)
         if (p.hit) ctx.globalAlpha = 0.55
-        draw(
-          ['dragon', 'radish', 'bunny'][s.game] + p.id,
-          x,
-          y,
-          108,
-          p.dir * 0.13 + Math.sin(t * 5) * 0.055,
-        )
+        draw(['jet', 'tank', 'pilot'][s.game] + p.id, x, y, 108, p.dir * 0.13 + Math.sin(t * 5) * 0.055)
         ctx.globalAlpha = 1
         const by = y - 63 - stacked * 21
         oval(x, by, 18, 18, 'white')

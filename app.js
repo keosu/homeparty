@@ -1,31 +1,74 @@
 const $ = (id) => document.getElementById(id)
 const phone = window.pages ? !!window.pages.joinID : ['/p', '/phone'].includes(location.pathname)
-const titles = ['飞龙冲冲冲', '萝卜保卫战', '星际反应王', '摇摇小马杯', '泡泡夺宝岛', '雪球大作战']
+const titles = ['星轨穿梭', '钢铁防线', '脉冲反应', '霓虹赛马', '爆破迷城', '极地突围']
+const callsigns = ['Star Drift', 'Iron Siege', 'Pulse Shift', 'Neon Derby', 'Blast City', 'Frostfall']
+const categories = ['飞行收集', '合作射击', '反应对决', '体感竞速', '道具对战', '合作闯关']
 const captions = [
-  '躲乌云 · 接星星',
-  '发射豌豆 · 守菜园',
-  '看指令 · 拼手速',
-  '摇一摇 · 跳跨栏',
-  '放泡泡 · 抢宝石',
-  '冻小怪 · 滚雪球',
+  '穿过雷暴，抢夺星核。连收五枚触发加分。',
+  '守住最后的阵地，击退空袭机群。',
+  '盯紧信号，在 0.65 秒内抢下满分。',
+  '摇动手机加速，踩准节奏越过七道栏架。',
+  '引爆连锁水波，抢在对手前夺走晶石。',
+  '冻结守卫，滚动雪球攻下三座冰峰。',
 ]
 const rules = [
-  '左右移动接星星和宝石，开护盾撞乌云也能得分！',
-  '左右瞄准，按住发射。一起拦住小怪，守住 10 点生命！',
-  '看电视上的指令，抢按左、右或星星。每题只能按一次！',
+  '左右收集星核，开盾撞击雷云可得分。',
+  '左右瞄准，按住发射。保护基地的 10 点耐久。',
+  '看到信号后按左、右或星星，每轮限答一次。',
+  '轻摇或点踏步加速，看到「跳」按跨栏。',
+  '四向移动，放泡泡后躲开十字水波，收集晶石。',
+  '上跳下穿，按住发射。碰到冰球就能推走。',
 ]
-rules.push(
-  '连续轻摇或点踏步加速，看到「跳」按跨栏！',
-  '四向走位放泡泡，躲开十字水花，抢宝石！',
-  '↑ 跳 ↓ 下穿，按住发射冻住小怪，碰雪球推走！',
-)
+const durations = [45, 45, 36, 50, 65, 90]
+const order = [3, 4, 5, 0, 1, 2]
+const targets = [
+  [30, 65, 100],
+  [24, 55, 92],
+  [15, 30, 42],
+  [45, 36, 30],
+  [12, 32, 60],
+  [15, 44, 85],
+]
+const goals = ['青铜', '白银', '黄金']
+let records = [],
+  recordOpen = false,
+  recordNote = ''
+try {
+  records = JSON.parse(localStorage.getItem('party-records') || '[]')
+} catch {}
+const tier = (id, value) =>
+  value ? targets[id].filter((n) => (id === 3 ? value <= n : value >= n)).length : 0
+const unit = (id) => (id === 3 ? ' 秒' : ' 分')
+function saveRecord(s) {
+  const id = s.game
+  const results = s.players
+    .filter((p) => !phone || p.id === me?.id)
+    .map((p) => (id === 3 ? p.finish : p.score))
+    .filter((v) => v > 0)
+  recordNote = ''
+  if (!results.length) return
+  const v = (id === 3 ? Math.min : Math.max)(...results)
+  const best = records[id]
+  if (best && (id === 3 ? v >= best : v <= best)) return
+  records[id] = v
+  const unlocked = tier(id, v) > tier(id, best)
+  recordNote =
+    (phone ? '个人' : '本机') +
+    '新纪录　' +
+    v +
+    unit(id) +
+    (unlocked ? '　解锁' + goals[tier(id, v) - 1] : '')
+  try {
+    localStorage.setItem('party-records', JSON.stringify(records))
+  } catch {}
+}
 const actions = ['护盾', '发射', '星星', '跨栏', '泡泡', '发射']
 function updateRoom(r) {
   room = r
   if (state) render()
 }
 function modeButton(s) {
-  return `<button data-op="mode" class="mode ${s.cup ? 'tour' : ''}">${s.cup ? '🏆 六项巡回赛' : '单局自由玩'} <span>⇄</span></button>`
+  return `<button data-op="mode" class="mode">${icon(s.cup ? 'cup' : 'grid')}${s.cup ? '六项巡回赛' : '自由模式'} ${icon('swap')}</button>`
 }
 function resultScore(s, p) {
   if (s.game === 3) return p.finish ? p.finish.toFixed(2) + ' 秒' : Math.floor(p.meters) + ' 米'
@@ -55,6 +98,13 @@ const colors = [
   '#d25b24',
 ]
 const paths = {
+  cup: 'M6 3h12v6q0 6-6 6T6 9zM6 5H2v2q0 5 5 5M18 5h4v2q0 5-5 5M12 15v5m-5 1h10',
+  swap: 'M3 8h17l-4-4M21 16H4l4 4',
+  grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  users: 'M5 8a4 4 0 118 0 4 4 0 11-8 0M2 20q0-6 7-6t7 6M17 5q5 3 0 6M18 15q4 0 4 5',
+  bolt: 'M14 2L4 14H11L9 22L21 9H13Z',
+  x: 'M5 5L19 19M19 5L5 19',
+  arrow: 'M3 12H21M14 5L21 12 14 19',
   sound: 'M4 9h4l5-5v16l-5-5H4z M17 8q4 4 0 8 M20 5q7 7 0 14',
   mute: 'M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6',
   full: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
@@ -69,7 +119,7 @@ const paths = {
   clock: 'M12 7v6l4 2M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0',
 }
 function icon(k) {
-  return `<svg class="icon" viewBox="0 0 24 24"><path d="${paths[k]}" stroke="currentColor" stroke-width="2.6" fill="${k === 'play' ? 'currentColor' : 'none'}" stroke-linejoin="round" stroke-linecap="round"/></svg>`
+  return `<svg class="icon" viewBox="0 0 24 24"><path d="${paths[k]}" stroke="currentColor" stroke-width="2" fill="${k === 'play' ? 'currentColor' : 'none'}" stroke-linejoin="round" stroke-linecap="round"/></svg>`
 }
 let ws,
   state,
@@ -86,7 +136,12 @@ const token =
   localStorage.partyToken ||
   (localStorage.partyToken = Date.now().toString(36) + Math.random().toString(36).slice(2))
 document.body.className = phone ? 'phone' : 'tv'
-$('sky').innerHTML = scenery()
+function showPoster(id) {
+  if ($('sky').dataset.poster === String(id)) return
+  $('sky').dataset.poster = id
+  $('sky').innerHTML =
+    `<div class="mural" style="background-image:url(./key${id}.webp)"></div><div class="dust">${Array.from({ length: 22 }, (_, i) => `<i style="left:${38 + ((i * 41) % 55)}%;top:${14 + ((i * 37) % 62)}%;animation-delay:-${i * 0.31}s"></i>`).join('')}</div>`
+}
 function tell(t) {
   $('toast').textContent = t
   clearTimeout(notice)
@@ -117,6 +172,19 @@ function soundtrack(s) {
   const step = Math.floor((100 - s.time) * [3.2, 3.6, 2.5, 4, 3.8, 3.2][s.game])
   if (step === beat) return
   beat = step
+  if (step % 2 === 0) {
+    const kick = audio.createOscillator(),
+      env = audio.createGain(),
+      now = audio.currentTime
+    kick.frequency.setValueAtTime(144, now)
+    kick.frequency.exponentialRampToValueAtTime(46, now + 0.11)
+    env.gain.setValueAtTime(step % 4 === 0 ? 0.085 : 0.048, now)
+    env.gain.exponentialRampToValueAtTime(0.001, now + 0.18)
+    kick.connect(env)
+    env.connect(audio.destination)
+    kick.start()
+    kick.stop(now + 0.19)
+  }
   const chords = [
     [0, 4, 7, 12],
     [5, 9, 12, 16],
@@ -147,7 +215,12 @@ function connect() {
     ? window.pages.socket(updateRoom)
     : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws')
   if (phone) $('toast').textContent = '正在连接电视…'
-  ws.onopen = () => send('hello', { tv: !phone, token: phone ? token : undefined })
+  ws.onopen = () =>
+    send('hello', {
+      tv: !phone,
+      token: phone ? token : undefined,
+      name: phone ? localStorage.partyName : undefined,
+    })
   ws.onclose = (e) => {
     clearKeys()
     if (e.code === 4001) {
@@ -165,6 +238,8 @@ function connect() {
     me = state.players.find((p) => p.id === m.id)
     host = !phone || m.captain
     const s = state
+    if (s.phase !== 'lobby') recordOpen = false
+    if (s.phase === 'result' && old?.phase !== 'result') saveRecord(s)
     soundtrack(s)
     if (old?.phase !== s.phase) {
       stepReady = true
@@ -172,7 +247,10 @@ function connect() {
       else clearKeys()
       tone(s.phase === 'play' ? 940 : 690, 0.25)
     }
-    if (old?.game !== s.game) tone()
+    if (old?.game !== s.game) {
+      tone(440 * Math.pow(2, s.game / 12), 0.095)
+      setTimeout(() => tone(660 * Math.pow(2, s.game / 12), 0.115), 65)
+    }
     if (old?.phase === 'play' && s.phase === 'result' && !phone) {
       ;[523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.32), 120 * (i + 1)))
     }
@@ -219,36 +297,43 @@ function connect() {
   }
 }
 const badge = (p) => `<b class="badge" style="--c:${colors[p.id]}">${p.id < 6 ? p.id + 1 : 'AI'}</b>`
-const brand = `<div class="brand">${logo}<span>派对</span><strong>星球</strong></div>`
+function cover(i) {
+  return `<img src="./key${i}.webp" alt="">`
+}
+const brand = `<div class="brand">${mark}<span>派对星球</span></div>`
 function toolsBar() {
-  return `<div class="tools"><button aria-label="声音" data-op="sound">${icon(muted ? 'mute' : 'sound')}</button><button aria-label="全屏" data-op="full">${icon('full')}</button></div>`
+  return `<div class="tools"><button data-op="records" aria-label="挑战纪录">${icon('cup')} 挑战纪录</button><button aria-label="声音" data-op="sound">${icon(muted ? 'mute' : 'sound')}</button><button aria-label="全屏" data-op="full">${icon('full')}</button></div>`
+}
+function collection() {
+  return `<div class="veil"><section class="panel records"><button data-op="records" aria-label="关闭">${icon('x')}</button><h1>挑战纪录</h1><p>本机最佳成绩 · 竞速用时越短越好</p>
+ <div class="recordline"><span>项目</span><b>最佳</b>${goals.map((t) => '<b>' + t + '</b>').join('')}</div>${order.map((i) => `<button class="recordline" data-game="${i}"><span>${cover(i)}${titles[i]}</span><b>${records[i] || '—'}</b>${targets[i].map((v, n) => `<b class="${tier(i, records[i]) > n ? 'earned' : ''}">${v + unit(i)}</b>`).join('')}</button>`).join('')}
+ </section></div>`
 }
 function lobby(s) {
-  const seats = Array.from({ length: 6 }, (_, i) => s.players.find((p) => p.id === i))
-  return `<header>${brand}${modeButton(s)}${toolsBar()}</header>
- <section class="lobby">
- <div class="games">
- <div class="tabs"><button data-tab="3" class="${s.game >= 3 ? 'selected' : ''}">冒险乐园</button><button data-tab="0" class="${s.game < 3 ? 'selected' : ''}">欢乐经典</button></div>
- <div class="cards">${titles.map((name, i) => (Math.floor(i / 3) !== Math.floor(s.game / 3) ? '' : `<button data-game="${i}" class="card ${i === s.game ? 'active' : ''}" aria-pressed="${i === s.game}">${cover(i)}<div class="info"><h2>${name}</h2><small>${captions[i]}</small></div><em>${icon('check')}</em></button>`)).join('')}</div>
- <div class="launch"><button data-op="prev" aria-label="上一个">${icon('left')}</button><button data-op="start" class="primary">${icon('play')}${s.cup ? '开始巡回赛' : '开始游戏'}</button><button data-op="next" aria-label="下一个">${icon('right')}</button></div>
+  const i = s.game,
+    level = tier(i, records[i])
+  return `<header>${brand}<nav><button data-mode="free" class="${s.cup ? '' : 'chosen'}">${icon('grid')}自由模式</button><button data-mode="tour" class="${s.cup ? 'chosen' : ''}">${icon('cup')}巡回赛</button></nav>${toolsBar()}</header>
+ <div class="hero">
+ <div class="eyebrow"><i></i>${callsigns[i]}</div>
+ <h1>${titles[i]}</h1>
+ <div class="meta">${icon('bolt')}${categories[i]}<b></b>${icon('users')}1–6 人<b></b>${icon('clock')}${durations[i]} 秒</div>
+ <p>${s.cup ? '从本项出发，连战六场，累计星数决胜。' : captions[i]}</p>
+ <div class="launch"><button class="primary" data-op="start">${icon('play')}${s.cup ? '开始巡回赛' : '开始游戏'}</button><button data-op="records" class="goal">${icon('cup')}<span>${level === 3 ? '本机最佳' : goals[level] + '目标'}<strong>${(level === 3 ? records[i] : targets[i][level]) + unit(i)}</strong></span></button></div>
  </div>
- <aside class="panel">
- <h2>${icon('scan')}扫码加入</h2>
- <p>手机连接同一 Wi-Fi</p>
- ${room?.qr ? `<img alt="加入游戏二维码" id="qr" src="${room.qr}">` : '<button id="qr" data-op="retry">连接手柄<br>重试配对</button>'}
- <div class="url">${room?.url.replace(/^https?:\/\//, '') || ''}</div>
- <div class="count">${icon('user')}已加入 <strong>${s.players.length} / 6</strong></div>
- <div class="seats">${seats.map((p) => (p ? badge(p) : '<b>+</b>')).join('')}</div>
+ <aside><h2>${icon('scan')}扫码加入</h2>
+ ${room?.qr ? `<img alt="加入游戏二维码" id="qr" src="${room.qr}">` : `<button id="qr" data-op="retry">${room ? '重新配对' : '正在配对…'}</button>`}
+ <p>${room?.qr ? '手机即手柄' : room?.url || '连接同一 Wi-Fi'}</p>
  </aside>
- </section>
- <footer><kbd>←</kbd><kbd>→</kbd> 选择游戏　<kbd>↑</kbd> 切换赛制　 <kbd>OK</kbd> 开始　 <span>·</span>　${s.players.length ? '最先加入的玩家是队长' : '无需手机也能单人玩'}</footer>`
+ <div class="rail">${order.map((id, n) => `<button data-game="${id}" class="tile ${id === i ? 'active' : ''}" aria-pressed="${id === i}">${cover(id)}<em>0${n + 1}</em><strong>${titles[id]}</strong>${tier(id, records[id]) ? `<small>${icon('cup')}${goals[tier(id, records[id]) - 1]}</small>` : ''}</button>`).join('')}</div>
+ <footer><div class="seats">${icon('users')} 已加入 <strong>${s.players.length} / 6</strong>${Array.from({ length: 6 }, (_, id) => (s.players.find((p) => p.id === id) ? badge({ id }) : '<b class="empty">+</b>')).join('')}</div>
+ <div class="legend"><kbd>←</kbd><kbd>→</kbd> 选择游戏 <kbd>↑</kbd> 切换模式 <kbd>↓</kbd> 纪录 <kbd>OK</kbd> 开始</div></footer>${recordOpen ? collection() : ''}`
 }
 function paused(s) {
   const tips = [
     '宝石 5 分。每连续接到 5 个道具，额外加 4 分。',
-    '皇冠怪需要打中三次。分区防守，不要放过边角。',
+    '重型机需要打中三次。分区防守，不要放过边角。',
     '指令出现后再按，抢在 0.65 秒以内答对多得 1 分。',
-    '每秒轻摇或点按 2 至 4 次，每 10 步加速。看到跳跃提示再按跨栏。',
+    '每 10 步触发冲刺。在跳跃最高点越栏，获得更长的冲刺时间。',
     '水花会引爆其他泡泡。躲到墙后，捡道具升级。最后 15 秒宝石双倍。',
     '看准朝向推雪球，连击会加分。第三关注意避开有瞄准线的攻击。',
   ]
@@ -257,10 +342,10 @@ function paused(s) {
 }
 function match(s) {
   return `<div class="board"><div class="top"><button data-op="pause">Ⅱ　暂停</button><h2>${s.tour ? '第 ' + (s.tour.index + 1) + ' / 6 站　' : ''}${titles[s.game]}</h2><strong>${icon('clock')}<span id="clock"></span></strong></div>
- <div class="scores">${[...s.players, ...(s.opponents || [])].map((p) => `<div>${badge(p)} <span id="score${p.id}"></span></div>`).join('')}</div>
+ <div class="scores">${[...s.players, ...(s.opponents || [])].map((p) => `<div>${badge(p)} <small>${p.name}</small><span id="score${p.id}"></span></div>`).join('')}</div>
  <canvas id="arena" width="1400" height="700"></canvas>
  <div class="help">${[1, 5].includes(s.game) ? '<b id="life"></b>　' : ''}${rules[s.game]} ${s.players[0]?.tv ? (s.game > 3 ? '　方向键 + OK ' : s.game === 3 ? '　← → 踏步　OK ' : '　← →　OK / 空格 ') + actions[s.game] : ''}</div>
- ${s.phase === 'ready' ? `<div class="shade"><h2>${rules[s.game]}</h2><strong id="countdown"></strong></div>` : ''}</div>`
+ ${s.phase === 'ready' ? `<div class="shade"><div class="eyebrow">${callsigns[s.game]}</div><h1>${titles[s.game]}</h1><h2>${rules[s.game]}</h2><strong id="countdown"></strong></div>` : ''}</div>`
 }
 function route(tour) {
   return `<div class="route">${tour.order.map((id, i) => `<div class="${i <= tour.index ? 'passed' : ''}">${cover(id)}<b>${i <= tour.index ? '✓' : i + 1}</b></div>`).join('')}</div>`
@@ -272,16 +357,16 @@ function results(s) {
   let title =
     s.game === 1
       ? s.life
-        ? '菜园守住啦！'
-        : '菜园失守啦'
+        ? '防线稳固'
+        : '防线失守'
       : s.game === 5
         ? s.won
-          ? '雪山大胜！'
+          ? '突围成功'
           : '再战雪山'
         : s.game === 3
           ? rank[0].id >= 6
             ? '再追一次！'
-            : '小马杯成绩'
+            : '赛马成绩'
           : '本局排行榜'
   if (s.tour)
     title = end
@@ -295,12 +380,14 @@ function results(s) {
     (_, i) =>
       `<i style="left:${(i * 37) % 100}%;background:${colors[i % 6]};animation-delay:-${((i * 23) % 53) / 10}s"></i>`,
   ).join('')
-  return `<div class="confetti">${confetti}</div><div class="panel results"><h1>🏆 ${title}</h1>${s.tour ? route(s.tour) : ''}${rank.map((p) => `<div class="row"><span>${rank.findIndex((a) => metric(a) === metric(p)) + 1}</span>${badge(p)}${p.name}${!p.online ? '（离线）' : ''}<strong>${resultScore(s, p)} ${s.tour && p.id < 6 ? `　+${p.award}　★ ${p.stars}` : ''}</strong></div>`).join('')}
+  return `<div class="confetti">${confetti}</div><div class="panel results"><h1>${icon('cup')}${title}</h1>${recordNote ? `<p class="best">${recordNote}</p>` : ''}${s.tour ? route(s.tour) : ''}${rank.map((p) => `<div class="row ${metric(rank[0]) === metric(p) ? 'winner' : ''}"><span>${rank.findIndex((a) => metric(a) === metric(p)) + 1}</span>${badge(p)}${p.name}${!p.online ? '（离线）' : ''}<strong>${resultScore(s, p)} ${s.tour && p.id < 6 ? `　+${p.award}　★ ${p.stars}` : ''}</strong></div>`).join('')}
  ${host ? '<div class="buttons"><button data-op="lobby">回大厅</button><button class="primary" data-op="start">' + next + '</button></div>' : '<p>等待队长开局</p>'}</div>`
 }
 function controller(s) {
   if (!me) return '<div class="panel"><h2>等待空位</h2><p>大厅有空位时会自动加入</p></div>'
-  const head = `<div class="identity">${badge(me)}${me.name} ${host ? '<small>队长</small>' : ''}<span id="points"></span></div>`
+  const name =
+    s.phase === 'lobby' ? `<button data-op="rename">${me.name} <small>改名</small></button>` : me.name
+  const head = `<div class="identity">${badge(me)}${name} ${host ? '<small>队长</small>' : ''}<span id="points"></span></div>`
   if (s.phase === 'lobby')
     return `<div class="remote">${head}<div class="preview">${cover(s.game)}</div><h2>${titles[s.game]}</h2><p>${rules[s.game]}</p>
  ${host ? '<div class="launch"><button data-op="prev">' + icon('left') + '</button><button data-op="start" class="primary">开始游戏</button><button data-op="next">' + icon('right') + '</button></div>' : '<p>已加入，等待队长开始</p>'}
@@ -318,7 +405,10 @@ function setText(id, t) {
 }
 function render() {
   const s = state
+  showPoster(s.game)
+  document.body.dataset.phase = s.phase
   const key = [
+    recordOpen,
     phone && me && s.phase === 'ready' ? 'play' : s.phase,
     s.game,
     s.cup,
@@ -328,7 +418,7 @@ function render() {
     muted,
     motion,
     room?.url,
-    ...s.players.map((p) => p.id + '-' + p.online),
+    ...s.players.map((p) => p.id + '-' + p.online + '-' + p.name),
   ].join('/')
   if (key !== last) {
     if (phone && s.phase === 'play' && Object.keys(touch).length) clearKeys()
@@ -353,6 +443,7 @@ function render() {
       if (jump && !jumpHint && navigator.vibrate) navigator.vibrate([35, 45, 35])
       jumpHint = jump
     }
+    $('clock')?.parentElement.classList.toggle('urgent', s.phase === 'play' && s.time <= 8)
     setText('clock', Math.ceil(s.time) + 's')
     setText('countdown', Math.ceil(s.time))
     if (phone && me) {
@@ -447,9 +538,26 @@ function choose(delta) {
 document.onclick = (e) => {
   const b = e.target.closest('button')
   if (!b) return
-  if (b.dataset.tab !== undefined) return send('select', { game: +b.dataset.tab })
+  if (b.dataset.mode) {
+    if ((b.dataset.mode === 'tour') !== !!state.cup) send('mode')
+    return
+  }
+  if (b.dataset.op === 'records') {
+    recordOpen = !recordOpen
+    render()
+    return
+  }
+  if (b.dataset.game !== undefined) recordOpen = false
   if (b.dataset.game !== undefined) return send('select', { game: +b.dataset.game })
   switch (b.dataset.op) {
+    case 'rename': {
+      const name = prompt('输入 1 至 6 个汉字、字母或数字', me.name)?.trim()
+      if (!name) break
+      if (!/^[a-zA-Z0-9\u3400-\u9fff]{1,6}$/.test(name)) return tell('请使用 1 至 6 个汉字、字母或数字')
+      localStorage.partyName = name
+      send('rename', { name })
+      break
+    }
     case 'mode':
       send('mode')
       break
@@ -593,6 +701,14 @@ function remoteKey(e) {
 document.onkeydown = (e) => {
   if (!state || phone) return
   unlock()
+  if (recordOpen || e.key?.toLowerCase() === 'r') {
+    e.preventDefault()
+    if (!e.repeat && state.phase === 'lobby') {
+      recordOpen = !recordOpen
+      render()
+    }
+    return
+  }
   if (['Escape', 'Backspace', 'BrowserBack'].includes(e.key)) {
     e.preventDefault()
     send('lobby')
@@ -613,7 +729,10 @@ document.onkeydown = (e) => {
   e.preventDefault()
   if (e.repeat) return
   if (state.phase === 'lobby' || state.phase === 'result') {
-    if (key === 'u' || key === 'd') send('mode')
+    if (key === 'd' && state.phase === 'lobby') {
+      recordOpen = true
+      render()
+    } else if (key === 'u') send('mode')
     else if (key === 'a') send('start')
     else if (state.phase === 'result') send('lobby')
     else choose(key === 'l' ? -1 : 1)
