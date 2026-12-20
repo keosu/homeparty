@@ -134,9 +134,26 @@ if (!phone) {
     g.addColorStop(1, b)
     rect(0, 0, 1000, 500, g)
   }
+  const faces = portraits.map(({ src }) => {
+    const im = new Image()
+    im.src = src
+    return im
+  })
   function pin(p, x, y, r = 12) {
     oval(x, y, r + 2, r + 2, 'white')
     oval(x, y, r, r, palette[p.id])
+    const portrait = faces[p.hero]
+    if (portrait?.naturalWidth) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.arc(x, y, r - 1, 0, Math.PI * 2)
+      ctx.clip()
+      ctx.drawImage(portrait, x - r, y - r, r * 2, r * 2)
+      ctx.restore()
+      x += r * 0.91
+      y += r * 0.65
+      oval(x, y, r * 0.63, r * 0.63, palette[p.id])
+    }
     label(p.id < 6 ? p.id + 1 : 'AI', x, y, r * 1.12, 'white', '')
   }
   function path(points, color) {
@@ -534,9 +551,7 @@ if (!phone) {
         draw(['jet', 'tank', 'pilot'][s.game] + p.id, x, y, 108, p.dir * 0.13 + Math.sin(t * 5) * 0.055)
         ctx.globalAlpha = 1
         const by = y - 63 - stacked * 21
-        oval(x, by, 18, 18, 'white')
-        oval(x, by, 15, 15, c)
-        label(p.id + 1, x, by, 19, 'white', '')
+        pin(p, x, by, 16)
         if (!s.game) {
           if (p.streak >= 3) label(p.streak + ' 连', x + 38, y - 44, 16, '#ffed6d')
           rect(x - 28, y + 46, 56, 6, '#214381')

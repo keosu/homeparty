@@ -32,6 +32,9 @@ const targets = [
 const goals = ['青铜', '白银', '黄金']
 let records = [],
   recordOpen = false,
+  picker = false,
+  cursor = 0,
+  soloHero = heroes[Number(localStorage.soloHero)] ? Number(localStorage.soloHero) : 1,
   recordNote = ''
 try {
   records = JSON.parse(localStorage.getItem('party-records') || '[]')
@@ -208,7 +211,8 @@ function soundtrack(s) {
   voice.stop(now + 0.23)
 }
 function send(cmd, props = {}) {
-  if (ws?.readyState === 1) ws.send(JSON.stringify({ cmd, ...props }))
+  if (ws?.readyState === 1)
+    ws.send(JSON.stringify({ cmd, ...(cmd === 'start' && !phone ? { hero: soloHero } : {}), ...props }))
 }
 function connect() {
   ws = window.pages
@@ -218,6 +222,7 @@ function connect() {
   ws.onopen = () =>
     send('hello', {
       tv: !phone,
+      hero: phone ? Number(localStorage.partyHero) : undefined,
       token: phone ? token : undefined,
       name: phone ? localStorage.partyName : undefined,
     })
@@ -238,6 +243,7 @@ function connect() {
     me = state.players.find((p) => p.id === m.id)
     host = !phone || m.captain
     const s = state
+    if (s.phase !== 'lobby' || (phone ? !me : s.players.length)) picker = false
     if (s.phase !== 'lobby') recordOpen = false
     if (s.phase === 'result' && old?.phase !== 'result') saveRecord(s)
     soundtrack(s)
@@ -296,7 +302,38 @@ function connect() {
     render()
   }
 }
-const badge = (p) => `<b class="badge" style="--c:${colors[p.id]}">${p.id < 6 ? p.id + 1 : 'AI'}</b>`
+const face = (id) => `<img alt="${heroes[id]}" src="${portraits[id].src}">`
+const badge = (p) =>
+  `<b class="badge" style="--c:${colors[p.id]}">${p.id < 6 ? face(p.hero) + '<i>' + (p.id + 1) + '</i>' : 'AI'}</b>`
+function openPicker() {
+  cursor = phone ? me.hero : soloHero
+  picker = true
+  recordOpen = false
+  render()
+}
+function pickHero(hero) {
+  if (phone) {
+    localStorage.partyHero = hero
+    send('hero', { hero })
+  } else {
+    localStorage.soloHero = soloHero = hero
+  }
+  picker = false
+  tone(830)
+  render()
+}
+function wardrobe(s) {
+  const selected = phone ? me.hero : soloHero
+  return `<div class="veil fitting"><section role="dialog" aria-label="选择英雄" class="locker">
+ <div class="lockerTitle"><div><small>PLAYER ${phone ? '0' + (me.id + 1) : '01'}　 /　 HERO SELECT</small><h2>选择英雄</h2></div><button data-op="closeHeroes" aria-label="关闭">${icon('x')}</button></div>
+ <div class="lineup">${heroes
+   .map((name, id) => {
+     const taken = s.players.find((p) => p.hero === id && p.id !== me?.id)
+     return `<button data-hero="${id}" style="--accent:${portraits[id].color}" aria-label="${name}" aria-pressed="${selected === id}" ${taken ? 'disabled' : ''} class="${!phone && cursor === id ? 'focus' : ''}">${face(id)}<strong>${name}</strong>${taken ? '<em>P' + (taken.id + 1) + ' 已选</em>' : selected === id ? '<em>✓</em>' : ''}</button>`
+   })
+   .join('')}</div>
+ <div class="lockerHint">${phone ? (localStorage.partyName ? '保留昵称 ' + me.name + '　<button data-op="resetName">使用英雄名</button>' : '点选即出战　·　头像会保存在这台手机上') : '方向键选择　 /　 OK 确认　 /　 返回取消'}</div></section></div>`
+}
 function cover(i) {
   return `<img src="./key${i}.webp" alt="">`
 }
@@ -305,7 +342,7 @@ function toolsBar() {
   return `<div class="tools"><button data-op="records" aria-label="挑战纪录">${icon('cup')} 挑战纪录</button><button aria-label="声音" data-op="sound">${icon(muted ? 'mute' : 'sound')}</button><button aria-label="全屏" data-op="full">${icon('full')}</button></div>`
 }
 function collection() {
-  return `<div class="veil"><section class="panel records"><button data-op="records" aria-label="关闭">${icon('x')}</button><h1>挑战纪录</h1><p>本机最佳成绩 · 竞速用时越短越好</p>
+  return `<div class="veil"><section class="panel records"><button data-op="records" aria-label="关闭">${icon('x')}</button><h1>挑战纪录</h1><p>本机最佳成绩 · 竞速用时越短越好${state.players.length ? '' : '　<button class="toHeroes" data-op="heroes">↓ 选择英雄</button>'}</p>
  <div class="recordline"><span>项目</span><b>最佳</b>${goals.map((t) => '<b>' + t + '</b>').join('')}</div>${order.map((i) => `<button class="recordline" data-game="${i}"><span>${cover(i)}${titles[i]}</span><b>${records[i] || '—'}</b>${targets[i].map((v, n) => `<b class="${tier(i, records[i]) > n ? 'earned' : ''}">${v + unit(i)}</b>`).join('')}</button>`).join('')}
  </section></div>`
 }
@@ -325,8 +362,8 @@ function lobby(s) {
  <p>${room?.qr ? '手机即手柄' : room?.url || '连接同一 Wi-Fi'}</p>
  </aside>
  <div class="rail">${order.map((id, n) => `<button data-game="${id}" class="tile ${id === i ? 'active' : ''}" aria-pressed="${id === i}">${cover(id)}<em>0${n + 1}</em><strong>${titles[id]}</strong>${tier(id, records[id]) ? `<small>${icon('cup')}${goals[tier(id, records[id]) - 1]}</small>` : ''}</button>`).join('')}</div>
- <footer><div class="seats">${icon('users')} 已加入 <strong>${s.players.length} / 6</strong>${Array.from({ length: 6 }, (_, id) => (s.players.find((p) => p.id === id) ? badge({ id }) : '<b class="empty">+</b>')).join('')}</div>
- <div class="legend"><kbd>←</kbd><kbd>→</kbd> 选择游戏 <kbd>↑</kbd> 切换模式 <kbd>↓</kbd> 纪录 <kbd>OK</kbd> 开始</div></footer>${recordOpen ? collection() : ''}`
+ <footer><div class="seats">${icon('users')} 已加入 <strong>${s.players.length} / 6</strong>${Array.from({ length: 6 }, (_, id) => (s.players.find((p) => p.id === id) ? badge(s.players.find((p) => p.id === id)) : '<b class="empty">+</b>')).join('')}${s.players.length ? '' : `<button class="solo" data-op="heroes">${face(soloHero)}${heroes[soloHero]} · 换英雄</button>`}</div>
+ <div class="legend"><kbd>←</kbd><kbd>→</kbd> 选择游戏 <kbd>↑</kbd> 切换模式 <kbd>↓</kbd> 纪录${s.players.length ? '' : ' / 选角'} <kbd>OK</kbd> 开始</div></footer>${recordOpen ? collection() : ''}`
 }
 function paused(s) {
   const tips = [
@@ -387,7 +424,7 @@ function controller(s) {
   if (!me) return '<div class="panel"><h2>等待空位</h2><p>大厅有空位时会自动加入</p></div>'
   const name =
     s.phase === 'lobby' ? `<button data-op="rename">${me.name} <small>改名</small></button>` : me.name
-  const head = `<div class="identity">${badge(me)}${name} ${host ? '<small>队长</small>' : ''}<span id="points"></span></div>`
+  const head = `<div class="identity">${s.phase === 'lobby' ? `<button class="swap" data-op="heroes">${badge(me)}换英雄</button>` : badge(me)}${name} ${host ? '<small>队长</small>' : ''}<span id="points"></span></div>`
   if (s.phase === 'lobby')
     return `<div class="remote">${head}<div class="preview">${cover(s.game)}</div><h2>${titles[s.game]}</h2><p>${rules[s.game]}</p>
  ${host ? '<div class="launch"><button data-op="prev">' + icon('left') + '</button><button data-op="start" class="primary">开始游戏</button><button data-op="next">' + icon('right') + '</button></div>' : '<p>已加入，等待队长开始</p>'}
@@ -409,6 +446,9 @@ function render() {
   document.body.dataset.phase = s.phase
   const key = [
     recordOpen,
+    picker,
+    soloHero,
+    cursor,
     phone && me && s.phase === 'ready' ? 'play' : s.phase,
     s.game,
     s.cup,
@@ -418,7 +458,7 @@ function render() {
     muted,
     motion,
     room?.url,
-    ...s.players.map((p) => p.id + '-' + p.online + '-' + p.name),
+    ...s.players.map((p) => p.id + '-' + p.online + '-' + p.hero + '-' + p.name),
   ].join('/')
   if (key !== last) {
     if (phone && s.phase === 'play' && Object.keys(touch).length) clearKeys()
@@ -434,6 +474,7 @@ function render() {
             : s.phase === 'lobby'
               ? lobby(s)
               : match(s)
+    if (picker) $('app').insertAdjacentHTML('beforeend', wardrobe(s))
   }
   if (s.phase === 'play' || s.phase === 'ready') {
     if (s.game === 3 && phone && me) {
@@ -538,6 +579,20 @@ function choose(delta) {
 document.onclick = (e) => {
   const b = e.target.closest('button')
   if (!b) return
+  if (b.dataset.hero !== undefined) return pickHero(+b.dataset.hero)
+  if (b.dataset.op === 'heroes') return openPicker()
+  if (b.dataset.op === 'closeHeroes') {
+    picker = false
+    render()
+    return
+  }
+  if (b.dataset.op === 'resetName') {
+    localStorage.removeItem('partyName')
+    send('rename', { name: '' })
+    last = ''
+    render()
+    return
+  }
   if (b.dataset.mode) {
     if ((b.dataset.mode === 'tour') !== !!state.cup) send('mode')
     return
@@ -701,6 +756,22 @@ function remoteKey(e) {
 document.onkeydown = (e) => {
   if (!state || phone) return
   unlock()
+  if (picker) {
+    e.preventDefault()
+    const key = keys[remoteKey(e)]
+    if (key === 'a') {
+      if (!e.repeat) pickHero(cursor)
+      return
+    }
+    if (['Escape', 'Backspace', 'BrowserBack'].includes(e.key)) picker = false
+    cursor = (cursor + 12 + ({ l: -1, r: 1, u: -6, d: 6 }[key] || 0)) % 12
+    render()
+    return
+  }
+  if (recordOpen && !state.players.length && keys[remoteKey(e)] === 'd' && !e.repeat) {
+    e.preventDefault()
+    return openPicker()
+  }
   if (recordOpen || e.key?.toLowerCase() === 'r') {
     e.preventDefault()
     if (!e.repeat && state.phase === 'lobby') {
